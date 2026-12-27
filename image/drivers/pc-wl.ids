@@ -1,0 +1,23 @@
+# The Broadcom Wi-Fi cards of the PC driver set (image/drivers/pc.json) that get Broadcom's own driver, wl.
+#
+# Broadcom's own list (Debian's broadcom-sta.ids), and the cards Linux's b43 would drive: b43 needs firmware
+# Broadcom lets no one pass on, so it is not in linux-firmware and b43 cannot work here. The two that
+# Linux's brcmsmac drives with firmware that is in linux-firmware stay with it (14e44353 BCM43224 and
+# 14e44357 BCM43225); BCM4313 goes to wl, as Debian has it (brcmsmac drops its connection on it).
+14e44311 BCM4311 802.11b/g WLAN
+14e44312 BCM4311 802.11a/b/g
+14e44313 BCM4311 802.11a
+14e44315 BCM4312 802.11b/g LP-PHY
+14e44328 BCM4321 802.11a/b/g/n
+14e44329 BCM4321 802.11b/g/n
+14e4432a BCM4321 802.11an
+14e4432b BCM4322 802.11a/b/g/n
+14e4432c BCM4322 802.11b/g/n
+14e4432d BCM4322 802.11an
+14e44331 BCM4331 802.11a/b/g/n
+14e44358 BCM43227 802.11b/g/n
+14e44359 BCM43228 802.11a/b/g/n
+14e44365 BCM43142 802.11b/g/n
+14e443a0 BCM4360 802.11ac
+14e443b1 BCM4352 802.11ac
+14e44727 BCM4313 802.11b/g/n

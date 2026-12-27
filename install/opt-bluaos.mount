@@ -1,0 +1,19 @@
+# Blu AOS's reserved system space: a fixed 64 GiB area with a file system of its own, in which
+# Blu AOS lives. Installed as /etc/systemd/system/opt-bluaos.mount by scripts/install.sh.
+#
+# It is attached read-only: nothing on the machine can write to it, whichever account asks, and
+# nothing in it can be given special rights. Only scripts/install.sh, run by an administrator
+# with Blu AOS stopped, puts a new version of Blu AOS in it.
+
+[Unit]
+Description=Blu AOS reserved system space
+ConditionPathExists=/var/lib/bluaos/system.img
+
+[Mount]
+What=/var/lib/bluaos/system.img
+Where=/opt/bluaos
+Type=ext4
+Options=loop,ro,nosuid,nodev
+
+[Install]
+WantedBy=multi-user.target

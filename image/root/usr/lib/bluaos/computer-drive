@@ -1,0 +1,60 @@
+#!/bin/sh
+# For 62-bluaos-computer-drives.rules: is this block device one of this computer's own drives? If so, print
+# "computer": the kernel then holds it read-only (blockdev --setro), and its data partitions are mounted read-only.
+#
+# This computer's own drive: an internal disk (not on USB, not removable media, not an SD card) of the computer
+# Blu AOS was started on, that is not Blu AOS's own disk (bluaos.disk= on the kernel's command line, the GPT id of
+# the disk Blu AOS runs from). On Blu AOS's own disk, inside the computer or on USB, a partition that is not Blu
+# AOS's is another system's and is held the same way: one Windows kept when Blu AOS was put in a space of its own
+# on an internal disk, or another Linux's on the SSD both start from (blu2's start-up, root and BOOT copy). Blu AOS's
+# own there are its bluaos-* parts and the portable SSD's BLU_VERSION and BLU_FILES. Without bluaos.disk= (an
+# installation made before disk identities) a disk with any Blu AOS part is taken for Blu AOS's own.
+#
+# Nothing at all on the installer pendrive's start (bluaos.mode=install): it is what installs onto an internal disk.
+# udev gives the device's properties in the environment (DEVPATH, DEVTYPE, ID_PART_TABLE_UUID, ID_PART_ENTRY_NAME,
+# ID_FS_LABEL).
+# CMDLINE and SYSFS move the command line and /sys for the tests.
+cmdline=$(cat "${CMDLINE:-/proc/cmdline}" 2>/dev/null)
+own=
+installed=no
+for word in $cmdline; do
+    case "$word" in
+        bluaos.mode=install) exit 1 ;;
+        bluaos.root=disk) installed=yes ;;
+        bluaos.disk=*) own=${word#bluaos.disk=} ;;
+    esac
+done
+[ "$installed" = yes ] || exit 1
+lower() { printf '%s' "$1" | tr 'A-F' 'a-f'; }
+
+sys=${SYSFS:-/sys}
+case "$DEVTYPE" in
+    partition) disk=$(dirname "$sys$DEVPATH") ;;
+    disk) disk=$sys$DEVPATH ;;
+    *) exit 1 ;;
+esac
+[ -d "$disk" ] || exit 1
+
+# Blu AOS's own disk, wherever it is: its Blu AOS parts are its own; another system's partition on it is not. This
+# comes before the question of USB: an SSD on USB that Blu AOS shares with another system is not all Blu AOS's.
+mine=no
+if [ -n "$own" ]; then
+    [ "$(lower "$ID_PART_TABLE_UUID")" = "$(lower "$own")" ] && mine=yes
+else
+    for uevent in "$disk"/*/uevent; do
+        grep -q '^PARTNAME=bluaos-' "$uevent" 2>/dev/null && mine=yes && break
+    done
+fi
+if [ "$mine" = yes ]; then
+    [ "$DEVTYPE" = partition ] || exit 1
+    case "$ID_PART_ENTRY_NAME" in bluaos-*) exit 1 ;; esac
+    case "$ID_FS_LABEL" in BLU_VERSION|BLU_FILES) exit 1 ;; esac
+    echo computer
+    exit 0
+fi
+
+# Plugged in: on USB, removable media, or an SD card in a card reader (an eMMC soldered in says "MMC", not "SD").
+case "$(readlink -f "$disk")" in */usb[0-9]*/*) exit 1 ;; esac
+[ "$(cat "$disk/removable" 2>/dev/null)" = 1 ] && exit 1
+[ "$(cat "$disk/device/type" 2>/dev/null)" = SD ] && exit 1
+echo computer

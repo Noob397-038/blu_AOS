@@ -1,0 +1,36 @@
+# The Blu AOS installer, on the installer pendrive's own screen (bluaos.mode=install on the kernel's
+# command line, set by the pendrive's boot loader). It runs as root: it is what partitions the disk.
+# Like bluaos.service, it takes the screen from the boot splash without the picture ever leaving it.
+
+[Unit]
+Description=Blu AOS installer
+After=systemd-user-sessions.service systemd-logind.service dbus.service plymouth-start.service
+After=NetworkManager.service udisks2.service
+Conflicts=getty@tty1.service plymouth-quit.service
+ConditionKernelCommandLine=bluaos.mode=install
+StartLimitIntervalSec=0
+
+[Service]
+User=root
+WorkingDirectory=/opt/bluaos
+Environment=XDG_SESSION_TYPE=x11 HOME=/root
+UnsetEnvironment=TERM
+
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+
+ExecStartPre=-/usr/lib/bluaos/screen handover
+ExecStart=/bin/sh /opt/bluaos/scripts/kiosk.sh --installer
+ExecStartPost=-/usr/lib/bluaos/screen release
+ExecStopPost=-/usr/lib/bluaos/screen ended
+Restart=always
+RestartSec=1
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

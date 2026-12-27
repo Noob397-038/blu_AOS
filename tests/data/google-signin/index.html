@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Stands in for Google's sign-in (accounts.google.com) in bluaos/meetpage.py's tests: an email box and Next, then a
+     password box and Next; the right password "goes on" to the meeting page beside it (../meet-test/index.html), a wrong
+     one shows the password box again, and ?challenge asks to "Verify it's you". -->
+<html lang="en"><head><meta charset="utf-8"><title>Sign in - Google Accounts</title></head>
+<body data-step="email">
+  <div id="email-step"><input type="email" id="identifierId" aria-label="Email or phone"><button id="identifierNext">Next</button></div>
+  <div id="password-step" hidden><input type="password" name="Passwd" aria-label="Enter your password"><button id="passwordNext">Next</button>
+    <p id="wrong" hidden>Wrong password. Try again.</p></div>
+  <p id="challenge" hidden>Verify it's you</p>
+<script>
+  const params = new URLSearchParams(location.search);
+  if (params.has("challenge")) { document.getElementById("challenge").hidden = false; }
+  document.getElementById("identifierNext").onclick = () => {
+    document.body.dataset.email = document.getElementById("identifierId").value;
+    document.getElementById("email-step").hidden = true;
+    document.getElementById("password-step").hidden = false;
+    document.body.dataset.step = "password";
+  };
+  document.getElementById("passwordNext").onclick = () => {
+    const tries = Number(document.body.dataset.tries || 0) + 1;
+    document.body.dataset.tries = String(tries);
+    if (document.querySelector("[name=Passwd]").value === "right password") location.href = "../meet-test/index.html";
+    else { document.getElementById("wrong").hidden = false; document.querySelector("[name=Passwd]").value = ""; }
+  };
+</script></body></html>

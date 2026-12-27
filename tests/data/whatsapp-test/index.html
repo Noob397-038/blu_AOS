@@ -1,0 +1,111 @@
+<!doctype html>
+<!-- A page standing in for WhatsApp Web (bluaos/whatsapppage.py's steps are proved on it): the QR code until a device is
+     linked, then the chat list, and the chat a "send?phone=" address opens, with its messages (data-id "false_…" for
+     those that came in, "true_…" for those sent), a box that takes typing and a Send button. Test hooks: link(),
+     incoming(text), elsewhere(), sent(). It keeps its state in localStorage, as WhatsApp keeps its own. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WhatsApp (stand-in)</title>
+<style>
+  body { font: 14px sans-serif; margin: 0; display: flex; height: 100vh; }
+  #side { width: 280px; border-right: 1px solid #ddd; }
+  #main { flex: 1; display: flex; flex-direction: column; }
+  #messages { flex: 1; overflow: auto; padding: 8px; }
+  .message-in { background: #fff; } .message-out { background: #d9fdd3; }
+  footer { display: flex; border-top: 1px solid #ddd; padding: 8px; }
+  footer [contenteditable] { flex: 1; min-height: 20px; border: 1px solid #ccc; padding: 4px; white-space: pre-wrap; }
+  #landing { margin: auto; text-align: center; }
+</style>
+</head>
+<body>
+<script>
+  const store = {
+    get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+    put: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+  };
+  const phone = new URLSearchParams(location.search).get("phone") || "";
+  const jid = (n) => `${n}@c.us`;
+  let counter = store.get("counter", 0);
+  const id = (incoming) => { counter += 1; store.put("counter", counter); return `${incoming}_${jid(phone)}_3EB0${counter}`; };
+
+  function render() {
+    document.body.textContent = "";
+    if (store.get("elsewhere", false)) {
+      document.body.innerHTML = '<div id="landing"><p>WhatsApp is open on another computer or browser.</p>'
+        + '<button>Use here</button></div>';
+      return;
+    }
+    if (!store.get("linked", false)) {
+      document.body.innerHTML = '<div id="landing"><h1>Steps to log in</h1><p>Scan the QR code with your phone.</p>'
+        + '<div data-ref="2@stand-in"><canvas aria-label="Scan this QR code to link a device!" width="200" height="200">'
+        + '</canvas></div><p>Link with phone number</p></div>';
+      return;
+    }
+    const side = document.createElement("div");
+    side.id = "side";
+    side.innerHTML = '<div id="pane-side" aria-label="Chat list"><div>Chats</div></div>';
+    document.body.append(side);
+    if (!phone) return;
+    if (!/^[0-9]{8,15}$/.test(phone)) {
+      document.body.append(Object.assign(document.createElement("div"), {textContent: "Phone number shared via url is invalid."}));
+      return;
+    }
+    const main = document.createElement("div");
+    main.id = "main";
+    main.innerHTML = `<header><span dir="auto" title="+${phone}">+${phone}</span></header><div id="messages"></div>
+      <footer><div contenteditable="true" role="textbox" aria-label="Type a message" title="Type a message"></div>
+      <button aria-label="Send" hidden>Send</button></footer>`;
+    document.body.append(main);
+    const box = main.querySelector("[contenteditable]"), send = main.querySelector("button[aria-label=Send]");
+    box.addEventListener("input", () => { send.hidden = !box.textContent; });
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); document.execCommand("insertLineBreak"); }
+      else if (e.key === "Enter") { e.preventDefault(); send.click(); }
+    });
+    send.addEventListener("click", () => {
+      const text = box.innerText.replace(/\n$/, "");
+      if (!text) return;
+      add({id: id("true"), text, out: true});
+      box.textContent = "";
+      send.hidden = true;
+    });
+    for (const m of store.get("chat:" + phone, [])) show(m);
+  }
+
+  function show(m) {
+    const list = document.querySelector("#messages");
+    if (!list) return;
+    const row = document.createElement("div");
+    row.setAttribute("role", "row");
+    row.innerHTML = `<div data-id="${m.id}"><div class="${m.out ? "message-out" : "message-in"}"><div class="copyable-text"
+      data-pre-plain-text="[10:30, 04/11/2026] ${m.out ? "Blu" : "Siam"}: "><span dir="ltr" class="selectable-text copyable-text"><span></span></span></div></div></div>`;
+    const span = row.querySelector(".selectable-text span");
+    const parts = m.text.split("\n");
+    parts.forEach((part, i) => { if (i) span.append(document.createElement("br")); span.append(document.createTextNode(part)); });
+    if (m.emoji) { const img = document.createElement("img"); img.alt = m.emoji; span.append(img); }
+    list.append(row);
+  }
+
+  function add(m) {
+    const chat = store.get("chat:" + phone, []);
+    chat.push(m);
+    store.put("chat:" + phone, chat);
+    show(m);
+  }
+
+  // Test hooks.
+  window.link = () => { store.put("linked", true); render(); };
+  window.incoming = (text, emoji) => add({id: id("false"), text, emoji: emoji || ""});
+  window.elsewhere = (on) => { store.put("elsewhere", on); render(); };
+  window.sent = () => store.get("chat:" + phone, []).filter((m) => m.out).map((m) => m.text);
+  window.history_before_link = () => {
+    if (store.get("seeded", false)) return;
+    store.put("seeded", true);
+    for (const text of ["An old message, from before Blu was linked", "Join https://meet.google.com/old-meet-ing 9:00"])
+      add({id: id("false"), text});
+  };
+  render();
+</script>
+</body>
+</html>

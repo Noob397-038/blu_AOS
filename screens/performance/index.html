@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Performance</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* The design's Performance screen (design-ref: screens/1920x1080/performance.png, its perf-* layout) with this
+       computer's own readings: four meters, each one's last two minutes, the globe, what they add up to, heat and the
+       network. A reading the machine does not have (a separate graphics card, a temperature sensor) is not there at
+       all: its panel goes and the others take the room. */
+    html, body { height: 100%; }
+    .page { height: 100%; display: grid; grid-template-rows: auto 165px minmax(0, 1fr) 245px; gap: 12px; }
+    .page-heading .actions { display: flex; align-items: center; gap: 10px; }
+    .page-heading { justify-content: space-between; }
+    .page-heading .leading { display: flex; align-items: center; gap: 12px; }
+    .live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid #145F5A; border-radius: 7px;
+      background: #082C2B; color: var(--blu-success); font-size: 11px; }
+    .live .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blu-success); }
+    .highlights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; min-height: 0; }
+    .highlight { display: flex; gap: 13px; align-items: flex-start; padding: 16px; min-width: 0; }
+    .ring { --pct: 0%; width: 91px; height: 91px; padding: 9px; flex: none; border-radius: 50%;
+      background: conic-gradient(var(--blu-accent) var(--pct), #0E2C40 0); box-shadow: 0 0 15px #0777C026; }
+    .ring::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: #051624; }
+    .ring.open { background: conic-gradient(#0E2C40 0 100%); }
+    .highlight .body { flex: 1; min-width: 0; }
+    .what { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .4px; }
+    html[lang="bn"] .what { text-transform: none; letter-spacing: 0; }
+    .amount { font-size: 28px; line-height: 34px; font-weight: 600; margin: 1px 0 3px; white-space: nowrap; }
+    .detail { font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .spark { display: block; width: 100%; height: 34px; margin-top: 8px; }
+    .centre { display: grid; grid-template-columns: 1fr .7fr 1fr; grid-template-rows: 1fr 1fr; gap: 12px; min-height: 0; }
+    .bottom { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr 1.1fr; gap: 12px; min-height: 0; }
+    .bottom.cool, .bottom.quiet { grid-template-columns: 1.4fr 1fr 1.3fr; }
+    .bottom.cool.quiet { grid-template-columns: 1.6fr 1fr; }
+    .chart { display: flex; flex-direction: column; padding: 12px; min-height: 0; min-width: 0; }
+    .chart .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 34px; flex: none; }
+    .chart h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; }
+    .chart h2 .icon { color: var(--blu-accent); }
+    .chart .span { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+    html[lang="bn"] .chart .span { text-transform: none; letter-spacing: 0; }
+    .chart canvas { flex: 1 1 0; min-height: 0; height: 0; width: 100%; display: block; }   /* never sized by its own drawing */
+    .globe { grid-column: 2; grid-row: 1 / 3; position: relative; display: grid; place-items: center; padding: 0; }
+    .globe canvas { width: 100%; height: 100%; display: block; }
+    .globe .caption { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; color: #7AA0BA; font-size: 10px;
+      text-transform: uppercase; letter-spacing: .6px; }
+    html[lang="bn"] .globe .caption { text-transform: none; letter-spacing: 0; }
+    .insights { padding: 15px; min-height: 0; overflow: hidden; }
+    .insights h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; font-weight: 600; }
+    .insights h2 .icon { color: var(--blu-accent); }
+    .facts { margin-top: 15px; display: grid; gap: 12px; }
+    .fact { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; border-bottom: 1px solid #193B51; padding-bottom: 7px; }
+    .fact span:first-child { color: var(--text-2); }
+    .fact b { font-weight: 600; }
+    .fact b.warn { color: var(--blu-warning); }
+    .legend { display: flex; gap: 12px; font-size: 10.5px; color: var(--text-2); }
+    .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+    /* A short window (1366 x 768, or a window not maximised) keeps everything in view, as the design's
+       compact desktop does: tighter rows and padding, the charts keeping the room. */
+    @media (max-height: 820px) {
+      .page { padding: 12px 16px 12px; gap: 10px; grid-template-rows: auto 128px minmax(0, 1fr) 188px; }
+      .page-heading { min-height: 0; }
+      .highlight { padding: 12px; gap: 11px; }
+      .ring { width: 70px; height: 70px; padding: 7px; }
+      .amount { font-size: 24px; line-height: 28px; }
+      .chart { padding: 8px 10px; }
+      .chart .head { height: 26px; }
+      .centre, .bottom { gap: 10px; }
+    }
+    @media (max-width: 1100px) {
+      .page { grid-template-rows: auto auto auto auto; height: auto; }
+      .highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .centre { grid-template-columns: 1fr 1fr; grid-template-rows: 190px 190px; }
+      .globe { display: none; }
+      .bottom, .bottom.cool { grid-template-columns: 1fr 1fr; grid-auto-rows: 210px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-heading">
+      <div class="leading">
+        <span class="disc" id="disc"></span>
+        <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+      </div>
+      <div class="actions">
+        <span class="live"><span class="dot"></span><span id="live"></span></span>
+        <button id="refresh"></button>
+      </div>
+    </header>
+    <section class="highlights" id="highlights"></section>
+    <section class="centre" id="centre">
+      <div class="card chart" data-key="cpu"></div>
+      <div class="card globe" id="globe"><canvas></canvas><div class="caption" id="caption"></div></div>
+      <div class="card chart" data-key="corner"></div>
+      <div class="card chart" data-key="memory"></div>
+      <div class="card chart" data-key="disk"></div>
+    </section>
+    <section class="bottom" id="bottom">
+      <div class="card chart" data-key="history"></div>
+      <section class="card insights"><h2 id="insights-title"></h2><div class="facts" id="insights"></div></section>
+      <div class="card chart" data-key="heat"></div>
+      <div class="card chart" data-key="net"></div>
+    </section>
+  </main>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="../_shared/app.js"></script>
+  <script>
+    let S = {}, state = {}, bridge = null, last = null;
+    const t = (key) => S[key] ?? key;
+    const digits = (text) => state.language === "bn" ? String(text).replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]) : String(text);
+    const pct = (share) => digits(`${Math.round((share ?? 0) * 100)}%`);
+    const of = (used, total) => digits(t("home.of").replace("{used}", used).replace("{total}", total));
+    const BLUE = "#1EA9FF", VIOLET = "#AA78FF", CYAN = "#27DDEA", GREEN = "#22CEAB", ORANGE = "#FFB75A";
+
+    function rate(n) {
+      const units = ["B/s", "KiB/s", "MiB/s", "GiB/s"];
+      let value = n || 0, i = 0;
+      while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
+      return digits(`${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`);
+    }
+
+    function spark(values, ceiling) {
+      const w = 185, h = 34, top = ceiling || Math.max(...values, 1e-9);
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "spark"); svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("preserveAspectRatio", "none");
+      if (values.length < 2) return svg;
+      const points = values.map((v, i) => `${(i / (values.length - 1) * w).toFixed(1)},${(h - 3 - Math.min(v / top, 1) * (h - 6)).toFixed(1)}`).join(" ");
+      svg.innerHTML = `<polyline points="${points}" fill="none" stroke="#19A2FF" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`;
+      return svg;
+    }
+
+    // The four meters, as the home screen has them: the corner one is a separate graphics card's load where there is
+    // one that says it, else the network.
+    function highlights(r) {
+      const n = r.now;
+      const corner = r.gpu !== null
+        ? ["gpu", t("home.gpu"), r.gpu, pct(r.gpu), "", r.gpu_history, 1]
+        : ["network", t("home.network"), (n.net_down + n.net_up) / Math.max(...r.net, 64 * 1024), rate(n.net_down + n.net_up),
+           `↓ ${rate(n.net_down)}  ↑ ${rate(n.net_up)}`, r.net, Math.max(...r.net, 64 * 1024)];
+      const rows = [
+        ["cpu", t("home.cpu"), n.cpu, pct(n.cpu), r.ghz ? digits(`${r.ghz} GHz`) : digits(t("home.cores").replace("{n}", r.cores)), r.cpu, 1],
+        corner,
+        ["ram", t("home.ram"), n.memory, pct(n.memory), of(formatBytes(n.memory_used, state), formatBytes(n.memory_total, state)), r.memory, 1],
+        ["storage", t("home.storage"), n.disk, pct(n.disk), of(formatBytes(n.disk_used, state), formatBytes(n.disk_total, state)), r.disk, 1],
+      ];
+      $("highlights").replaceChildren(...rows.map(([key, what, share, amount, detail, values, ceiling]) =>
+        el("section", { class: "card highlight", dataset: { key } },
+          el("div", { class: share === null ? "ring open" : "ring", style: `--pct:${Math.round((share ?? 0) * 100)}%` }),
+          el("div", { class: "body" }, el("div", { class: "what" }, what), el("div", { class: "amount" }, amount),
+             el("div", { class: "detail" }, detail), spark(values || [], ceiling)))));
+    }
+
+    function chart(key, glyph, title, series, ceiling, legend) {
+      const panel = document.querySelector(`.chart[data-key=${key}]`);
+      if (!panel.firstChild) {
+        panel.append(el("div", { class: "head" }, el("h2", {}, icon(glyph), el("span", { class: "title" })),
+                        el("span", { class: "span" })), el("canvas", {}));
+      }
+      panel.querySelector(".head .icon").replaceWith(icon(glyph));
+      panel.querySelector(".title").textContent = title;
+      panel.querySelector(".span").replaceChildren(legend
+        ? el("span", { class: "legend" }, ...legend.map(([name, colour]) => el("span", {}, el("i", { style: `background:${colour}` }), name)))
+        : t("window"));
+      draw(panel.querySelector("canvas"), series, ceiling);
+    }
+
+    // The design's chart: a grid of four rows and six columns, each series a 2 px line with a faint glow of its colour.
+    function draw(canvas, series, ceiling) {
+      const ratio = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+      const g = canvas.getContext("2d");
+      g.scale(ratio, ratio);
+      g.strokeStyle = "#12405D"; g.lineWidth = 1;
+      const left = 12, right = w - 6, top = 8, bottom = h - 8;
+      for (let i = 0; i <= 4; i++) { const y = Math.round(top + i * (bottom - top) / 4) + .5; g.beginPath(); g.moveTo(left, y); g.lineTo(right, y); g.stroke(); }
+      for (let i = 0; i <= 6; i++) { const x = Math.round(left + i * (right - left) / 6) + .5; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bottom); g.stroke(); }
+      for (const [values, colour] of series) {
+        if (values.length < 2) continue;
+        g.beginPath();
+        values.forEach((v, i) => {
+          const x = left + i / (values.length - 1) * (right - left);
+          const y = bottom - Math.min(Math.max(v / Math.max(ceiling, 1e-9), 0), 1) * (bottom - top);
+          i ? g.lineTo(x, y) : g.moveTo(x, y);
+        });
+        g.strokeStyle = colour; g.lineWidth = 2; g.shadowColor = colour; g.shadowBlur = 4; g.stroke(); g.shadowBlur = 0;
+      }
+    }
+
+    // What the readings add up to, in words; each line only where the machine has the reading.
+    function insights(r) {
+      const n = r.now;
+      const rows = [[t("cpu"), n.cpu >= .8 ? t("busy") : t("calm"), n.cpu >= .8],
+                    [t("memory"), n.memory >= .85 ? t("busy") : t("calm"), n.memory >= .85],
+                    [t("storage"), n.disk >= .9 ? t("full") : t("room"), n.disk >= .9]];
+      if (r.temperature !== null) rows.push([t("temperature"), digits(`${Math.round(r.temperature)} °C`), r.temperature >= 85]);
+      if (r.fan !== null) rows.push([t("fan"), digits(`${r.fan} RPM`), false]);
+      if (r.power !== null) rows.push([t("power"), digits(`${r.power} W`), false]);
+      $("insights").replaceChildren(...rows.map(([what, value, warn]) =>
+        el("div", { class: "fact" }, el("span", {}, what), el("b", { class: warn ? "warn" : "" }, value))));
+    }
+
+    function show(r) {
+      for (const key of ["cpu", "memory", "disk", "net", "down", "up", "temperatures", "gpu_history", "ghz_history"]) r[key] ||= [];
+      last = r;
+      highlights(r);
+      const peak = Math.max(...r.down, ...r.up, 64 * 1024);
+      const corner = r.gpu !== null ? "gpu" : r.ghz ? "clock" : "network";
+      chart("cpu", "cpu", t("cpu"), [[r.cpu, BLUE]], 1);
+      if (corner === "gpu") chart("corner", "gpu", t("gpu"), [[r.gpu_history, VIOLET]], 1);
+      else if (corner === "clock") chart("corner", "performance", t("clock_history"), [[r.ghz_history, VIOLET]],
+                                          Math.max(...r.ghz_history, 1) * 1.15);
+      else chart("corner", "network", t("network"), [[r.down, GREEN], [r.up, BLUE]], peak, [[t("down"), GREEN], [t("up"), BLUE]]);
+      chart("memory", "memory", t("memory"), [[r.memory, CYAN]], 1);
+      chart("disk", "storage", t("storage"), [[r.disk, GREEN]], 1);
+      chart("history", "performance", t("history"), [[r.cpu, BLUE], [r.memory, VIOLET], [r.disk, CYAN]], 1,
+            [[t("home.cpu"), BLUE], [t("home.ram"), VIOLET], [t("home.storage"), CYAN]]);
+      insights(r);
+      // Heat only where the machine has a temperature sensor; the last panel is the network's either way, so
+      // without a separate graphics card the network is shown twice: once beside the globe, once as down and up.
+      const heat = r.temperature !== null, net = corner !== "network";
+      document.querySelector(".chart[data-key=heat]").hidden = !heat;
+      document.querySelector(".chart[data-key=net]").hidden = !net;     // the network is shown once, never twice
+      $("bottom").classList.toggle("cool", !heat);
+      $("bottom").classList.toggle("quiet", !net);
+      if (heat) chart("heat", "thermometer", t("heat"), [[r.temperatures, ORANGE]], 100);
+      if (net) chart("net", "network", t("network"), [[r.down, GREEN], [r.up, BLUE]], peak, [[t("down"), GREEN], [t("up"), BLUE]]);
+    }
+
+    // --- the globe: the home screen's, drawn sharp on a canvas at no more than 350 px, still when motion is off ---
+    let dots = [], turn = 0, spinning = null;
+    const globeSize = (w, h) => Math.max(Math.min(350, w - 40, h - 44), 60);     // the design's 350 across at most
+    // The sea: faint dots spread evenly over the whole sphere, as the design's globe is dotted all over.
+    const SEA = Array.from({ length: 900 }, (_, i) => {
+      const y = 1 - 2 * (i + .5) / 900, ring = Math.sqrt(1 - y * y), a = i * Math.PI * (3 - Math.sqrt(5));
+      return [Math.cos(a) * ring, y, Math.sin(a) * ring];
+    });
+    function globe() {
+      const canvas = document.querySelector("#globe canvas"), ratio = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+      const g = canvas.getContext("2d");
+      g.scale(ratio, ratio);
+      // As the design's Performance page has it: the sphere large in its panel, a wide elliptical ring round it
+      // carrying a square at each end, and the crosshair.
+      const size = globeSize(w, h), r = Math.min(size * .42, (w - 40) / 2.8), cx = w / 2, cy = h / 2 - 10;
+      g.lineWidth = 1;
+      g.setLineDash([2, 3]); g.strokeStyle = "#139BFF4D";
+      g.beginPath(); g.ellipse(cx, cy, r * 1.16, r * .8, 0, 0, 2 * Math.PI); g.stroke();
+      g.setLineDash([]); g.strokeStyle = "#139BFF66";
+      g.beginPath(); g.ellipse(cx, cy, r * 1.32, r * .92, 0, 0, 2 * Math.PI); g.stroke();
+      g.strokeStyle = "#139BFF38";
+      g.beginPath(); g.moveTo(cx - r * 1.4, cy); g.lineTo(cx + r * 1.4, cy); g.moveTo(cx, cy - r - 16); g.lineTo(cx, cy + r + 16); g.stroke();
+      g.fillStyle = "#030A12"; g.strokeStyle = "#139BFFD9"; g.lineWidth = 1.2;
+      [[-r * 1.32, 0], [r * 1.32, 0], [0, -r - 14], [0, r + 14]].forEach(([x, y]) => {
+        g.fillRect(cx + x - 3, cy + y - 3, 6, 6); g.strokeRect(cx + x - 3, cy + y - 3, 6, 6);
+      });
+      const glow = g.createRadialGradient(cx, cy, r * .84, cx, cy, r * 1.16);
+      glow.addColorStop(0, "#139BFF00"); glow.addColorStop(.2, "#139BFF6B"); glow.addColorStop(1, "#139BFF00");
+      g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, r * 1.16, 0, 2 * Math.PI); g.fill();
+      const body = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+      [[0, "#020D19"], [.74, "#010A14"], [.93, "#06224B"], [.985, "#1550C8"], [1, "#3FA9FF"]].forEach(([k, c]) => body.addColorStop(k, c));
+      g.fillStyle = body; g.beginPath(); g.arc(cx, cy, r, 0, 2 * Math.PI); g.fill();
+      const tilt = -14 * Math.PI / 180, spin = turn * Math.PI / 180, ct = Math.cos(tilt), st = Math.sin(tilt);
+      const ca = Math.cos(spin), sa = Math.sin(spin);
+      const place = (x, y, z) => { const z1 = z * ca - x * sa; return [x * ca + z * sa, y * ct - z1 * st, y * st + z1 * ct]; };
+      g.fillStyle = "#408CE6"; g.globalAlpha = .28;
+      for (const [x, y, z] of SEA) { const [px, py, pz] = place(x, y, z); if (pz > 0) g.fillRect(cx + px * r - .6, cy - py * r - .6, 1.2, 1.2); }
+      g.fillStyle = "#5CCBFF";
+      for (const [lat, lon] of dots) {
+        const la = lat * Math.PI / 180, lo = lon * Math.PI / 180;
+        const [px, py, pz] = place(Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo));
+        if (pz <= 0) continue;
+        g.globalAlpha = .4 + .6 * pz;
+        g.fillRect(cx + px * r - .9, cy - py * r - .9, 1.8, 1.8);
+      }
+      g.globalAlpha = 1;
+      const shine = g.createRadialGradient(cx + r * .5, cy - r * .58, 0, cx + r * .5, cy - r * .58, r * .42);
+      shine.addColorStop(0, "#E1F4FF73"); shine.addColorStop(1, "#E1F4FF00");
+      g.fillStyle = shine; g.beginPath(); g.arc(cx, cy, r, 0, 2 * Math.PI); g.fill();
+      g.strokeStyle = "#AAE1FFB0"; g.lineWidth = 1.4; g.beginPath(); g.arc(cx, cy, r - .5, 0, 2 * Math.PI); g.stroke();
+      // The two orbits: cyan with its lit node, and white the other way.
+      g.lineWidth = 1;
+      g.strokeStyle = "#6EDCFFE6"; g.beginPath(); g.ellipse(cx, cy, r * 1.04, r * .42, -.84, 0, 2 * Math.PI); g.stroke();
+      g.strokeStyle = "#D7EEFF96"; g.beginPath(); g.ellipse(cx, cy, r * 1.1, r * .5, .73, 0, 2 * Math.PI); g.stroke();
+      const nx = cx - Math.sin(.84) * r * .42, ny = cy - Math.cos(.84) * r * .42;
+      const node = g.createRadialGradient(nx, ny, 0, nx, ny, r * .09);
+      node.addColorStop(0, "#EBFAFF"); node.addColorStop(.25, "#5AC8FFC8"); node.addColorStop(1, "#1E96FF00");
+      g.fillStyle = node; g.beginPath(); g.arc(nx, ny, r * .09, 0, 2 * Math.PI); g.fill();
+    }
+    function motion() {
+      clearInterval(spinning); spinning = null;
+      if (!state.reduced_motion) spinning = setInterval(() => { turn = (turn + 1.2) % 360; globe(); }, 100);
+      globe();
+    }
+
+    async function refresh() {
+      if (!bridge) return;
+      show(JSON.parse(await ask(bridge, "readings")));
+      document.body.dataset.ready = "1";
+    }
+
+    connectBridge("performance", (next) => {
+      state = next; S = next.strings;
+      document.documentElement.lang = next.language;
+      document.documentElement.classList.toggle("still", !!next.reduced_motion);
+      $("disc").replaceChildren(icon("performance"));
+      $("title").textContent = t("title");
+      $("subtitle").textContent = t("subtitle");
+      $("live").textContent = t("live");
+      $("caption").textContent = t("caption");
+      $("insights-title").replaceChildren(icon("alert"), t("insights"));
+      $("refresh").replaceChildren(icon("reload"), t("refresh"));
+      if (last) show(last);
+      if (dots.length) motion();
+    }).then(async (b) => {
+      bridge = b;
+      dots = JSON.parse(await ask(b, "globe"));
+      motion();
+      refresh();
+      setInterval(refresh, 2000);
+    });
+    window.addEventListener("resize", () => { if (last) show(last); globe(); });
+    $("refresh").addEventListener("click", refresh);
+  </script>
+</body>
+</html>

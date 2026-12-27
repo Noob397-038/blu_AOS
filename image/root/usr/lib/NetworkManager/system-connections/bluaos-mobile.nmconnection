@@ -1,0 +1,21 @@
+# Mobile data through a USB modem dongle (ModemManager finds it, usb-modeswitch first turns a dongle that
+# shows itself as a CD into a modem). It connects by itself, with the access point name and settings of
+# the SIM's operator from the mobile broadband provider list (Grameenphone, Robi, Banglalink, Teletalk,
+# Airtel, ...). Blu AOS's cellular switch turns it on and off; roaming follows its own switch.
+[connection]
+id=Mobile data
+uuid=7f3b2d6e-6c1a-4b0e-9d1f-5b1a6c0e2b10
+type=gsm
+autoconnect=true
+autoconnect-retries=0
+
+[gsm]
+auto-config=true
+home-only=true
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto
+addr-gen-mode=default

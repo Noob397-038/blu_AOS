@@ -1,0 +1,109 @@
+# Blu AOS's boot splash: the first second and a half of the shell's boot animation (bluaos/shell/boot.py),
+# then the picture holds, breathing a little, until the shell takes it over from the very same frame
+# (python3 -m bluaos starts its animation at 1.5 s when it follows the splash).
+#
+# The pieces are drawn by image/render.py on the animation's 1920x1080 canvas, which is scaled to the
+# screen and centred, exactly as the shell does it. Messages come as `plymouth display-message
+# --text=bluaos:<what>` and show the picture msg-<what>.png under the card.
+# Shutting down and restarting show nothing but the night: the shell has already said goodbye.
+
+mode = Plymouth.GetMode();
+W = Window.GetWidth();
+H = Window.GetHeight();
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+DESIGN_W = 1920;
+DESIGN_H = 1080;
+DRIFT = 18;
+s = Math.Min(W / DESIGN_W, H / DESIGN_H);
+ox = (W - DESIGN_W * s) / 2;
+oy = (H - DESIGN_H * s) / 2;
+
+starting = 1;
+if (mode == "shutdown" || mode == "reboot")
+    starting = 0;
+
+fun unit(t, start, length) {
+    x = (t - start) / length;
+    if (x < 0) x = 0;
+    if (x > 1) x = 1;
+    return x;
+}
+
+fun out_quad(x) {
+    return 1 - (1 - x) * (1 - x);
+}
+
+fun out_sine(x) {
+    return Math.Sin(x * Math.Pi / 2);
+}
+
+fun layer(name, z) {
+    piece.image = Image(name).Scale(Math.Int(DESIGN_W * s), Math.Int(DESIGN_H * s));
+    piece.sprite = Sprite(piece.image);
+    piece.sprite.SetPosition(Math.Int(ox), Math.Int(oy), z);
+    piece.sprite.SetOpacity(0);
+    return piece;
+}
+
+if (starting) {
+    sky.image = Image("sky.png").Scale(W, H);
+    sky.sprite = Sprite(sky.image);
+    sky.sprite.SetPosition(0, 0, -100);
+    big = layer("big.png", 10);
+    card = layer("card.png", 20);
+    small = layer("small.png", 30);
+    label = layer("label.png", 25);     # "Blu AOS 1", where a message goes when there is one
+}
+message_up = 0;
+
+frame = 0;
+HOLD = 1.5;
+
+fun refresh() {
+    if (!starting) return;
+    frame++;
+    t = frame / 50;
+    arrive = out_sine(unit(t, 0.13, 1.30));
+    big_in = out_quad(unit(t, 0.02, 0.50));
+    small_in = out_quad(unit(t, 0.83, 0.50));
+    breathe = 1;
+    if (t > HOLD)
+        breathe = 0.9 + 0.1 * Math.Cos((t - HOLD) * Math.Pi / 1.6);
+    card.sprite.SetOpacity(arrive);
+    big.sprite.SetOpacity(big_in * breathe);
+    small.sprite.SetOpacity(small_in * breathe);
+    label.sprite.SetOpacity(arrive * (1 - message_up));
+    # A ring rises into its place as it arrives (bluaos/shell/boot.py: DRIFT * (in - 1)).
+    big.sprite.SetY(Math.Int(oy + DRIFT * (1 - big_in) * s));
+    small.sprite.SetY(Math.Int(oy + DRIFT * (1 - small_in) * s));
+}
+
+Plymouth.SetRefreshFunction(refresh);
+
+# --- messages --------------------------------------------------------------------------------------------
+
+MESSAGE_TOP = 952;
+note.sprite = Sprite();
+note.sprite.SetZ(40);
+
+fun show_message(text) {
+    if (text.SubString(0, 7) != "bluaos:") return;
+    name = text.SubString(7, 100);
+    picture = Image("msg-" + name + ".png");
+    if (!picture) return;
+    note.image = picture.Scale(Math.Int(picture.GetWidth() * s), Math.Int(picture.GetHeight() * s));
+    note.sprite.SetImage(note.image);
+    note.sprite.SetPosition(Math.Int(ox), Math.Int(oy + MESSAGE_TOP * s), 40);
+    note.sprite.SetOpacity(1);
+    message_up = 1;
+}
+
+fun hide_message(text) {
+    note.sprite.SetOpacity(0);
+    message_up = 0;
+}
+
+Plymouth.SetMessageFunction(show_message);
+Plymouth.SetHideMessageFunction(hide_message);

@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Processes</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* The design's Processes screen (screens/1920x1080/processes.png, its process-* layout) with this computer's own
+       programs and services: four counts, the search and the kinds, the lists, what has been happening, and the
+       one chosen, in the panel at the right. */
+    html, body { height: 100%; }
+    .page { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 405px; grid-template-rows: minmax(0, 1fr); gap: 12px; }
+    .main { display: flex; flex-direction: column; gap: 11px; min-width: 0; min-height: 0; }
+    .page-heading { justify-content: space-between; }
+    .page-heading .leading { display: flex; align-items: center; gap: 12px; }
+    .page-heading .actions { display: flex; align-items: center; gap: 10px; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; flex: none; }
+    .stat { padding: 14px; min-height: 100px; }
+    .stat .what { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-2); }
+    .stat .what .icon { width: 15px; height: 15px; color: var(--text-2); }
+    .stat strong { display: block; font-size: 26px; line-height: 34px; font-weight: 700; margin-top: 4px; }
+    .stat small { display: block; color: #7DA6C3; font-size: 11px; margin-top: 2px; }
+    .toolbar { display: flex; gap: 9px; height: 42px; flex: none; }
+    .toolbar input { flex: 1; height: 42px; font-size: 12px; }
+    .chips { display: flex; gap: 7px; flex: none; flex-wrap: wrap; }
+    .chips button { height: 28px; padding: 0 12px; border-radius: 20px; font-size: 11.5px; border-color: #1A4B6D;
+      background: #092236; color: #9EBBD0; }
+    .chips button[aria-pressed="true"] { background: #0C64AC; color: #fff; border-color: #2F9FFE; }
+    .lists { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 0; }
+    .section { display: flex; flex-direction: column; flex: none; }
+    .section > h2 { display: flex; align-items: center; gap: 8px; padding: 9px 12px 7px; font-size: 12.5px; }
+    .section > h2 .icon { color: var(--blu-accent); }
+    .section > h2 .count { font-weight: 400; font-size: 12px; color: var(--text-3); }
+    table { font-size: 12px; }
+    th { color: #5AC0FA; background: #0A273E; height: 38px; font-weight: 500; box-shadow: none; }
+    th, td { padding-inline: 12px; border-inline: 0; }
+    td { padding-block: 9px; }
+    th.num, td.num { text-align: start; }
+    td.num { color: var(--blu-text); }
+    tbody tr { cursor: pointer; }
+    tbody tr.selected, tbody tr.selected td { background: #0C395C; }
+    thead tr { background: #0A273E; }            /* no seam between the header's cells at a fractional zoom */
+    td .muted { font-size: 11.5px; line-height: 16px; font-weight: 400; }
+    td.name { font-weight: 500; max-width: 0; width: 40%; }
+    td.name > div { display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; }
+    td.name > div > span { overflow: hidden; text-overflow: ellipsis; }
+    td.name .icon { width: 15px; height: 15px; color: #8FB4D0; flex: none; }
+    td.plain { white-space: nowrap; }
+    tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--blu-danger); }
+    /* The design's state: a dot and the word, in the state's colour */
+    .state { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--text-2); }
+    .state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .state.good { color: var(--blu-success); }
+    .state.bad { color: var(--blu-danger); }
+    .state.warn { color: var(--blu-warning); }
+    td.actions button { height: 24px; padding: 0 9px; font-size: 11.5px; }     /* rows stay one even height */
+    .lock { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+    .lock .icon { width: 13px; height: 13px; }
+    .activity { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 12px; height: 205px; flex: none; }
+    .chart { display: flex; flex-direction: column; padding: 12px; min-width: 0; }
+    .chart .head { display: flex; align-items: center; justify-content: space-between; height: 30px; flex: none; }
+    .chart h2 { display: flex; align-items: center; gap: 9px; }
+    .chart h2 .icon { color: var(--blu-accent); }
+    .chart .span { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .4px; }
+    html[lang="bn"] .chart .span { text-transform: none; letter-spacing: 0; }
+    .chart canvas, .mini canvas { flex: 1 1 0; min-height: 0; height: 0; width: 100%; display: block; }
+    /* The one chosen */
+    .details { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 0; overflow-y: auto; }
+    .details > h2 + .who { margin-top: -2px; }
+    .details > h2 { display: flex; align-items: center; gap: 9px; }
+    .details > h2 .icon { color: var(--blu-accent); }
+    .who { display: flex; align-items: center; gap: 12px; }
+    .who .avatar { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center;
+      background: #0F3A5E; color: #68C9FF; border: 1px solid #22618E; }
+    .who .avatar .icon { width: 22px; height: 22px; }
+    .who b { display: block; font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .who .muted { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .facts { border: 1px solid #15334A; background: #091C2B; border-radius: 8px; padding: 4px 12px; }
+    .facts { background: #092033; }
+    .fact { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; min-height: 23px; align-items: center;
+      font-size: 11.5px; border-bottom: 1px solid #173B56; }
+    .fact:last-child { border-bottom: 0; }
+    .fact span { color: var(--text-2); }
+    .fact b { font-weight: 500; text-align: end; overflow-wrap: anywhere; }
+    .moves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .moves button { height: 34px; }
+    .note { border: 1px solid #15334A; background: #091C2B; border-radius: 8px; padding: 9px 11px; font-size: 11px; color: var(--text-2); }
+    .minis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .mini { border: 1px solid #15334A; background: #091C2B; border-radius: 8px; padding: 9px; display: flex; flex-direction: column; height: 116px; }
+    .mini small { font-size: 10.5px; color: var(--text-2); }
+    .mini canvas { flex: 1; min-height: 0; width: 100%; display: block; margin-top: 6px; }
+    .dialog p { color: var(--text-2); }
+    @media (max-height: 820px) {
+      .page { padding: 14px 16px; gap: 10px; }
+      .main { gap: 9px; }
+      .stat { padding: 10px 12px; min-height: 0; }
+      .stat strong { font-size: 21px; line-height: 26px; }
+      .toolbar, .toolbar input { height: 36px; }
+      td { padding-block: 5px; }
+      th { height: 32px; }
+      .activity { height: 150px; }
+      .mini { height: 96px; }
+    }
+    @media (max-width: 1150px) {
+      .page { grid-template-columns: 1fr; height: auto; }
+      .details { overflow: visible; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="main">
+    <header class="page-heading">
+      <div class="leading">
+        <span class="disc" id="disc"></span>
+        <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+      </div>
+      <div class="actions"><span class="attention" id="attention"></span><button id="refresh"></button></div>
+    </header>
+    <section class="stats" id="stats"></section>
+    <div class="toolbar"><input type="text" id="filter" autocomplete="off" spellcheck="false"></div>
+    <div class="chips" id="kinds"></div>
+    <div class="status" id="status" role="status"></div>
+    <div class="card lists" id="page-body">
+      <div class="section" id="processes-section"><h2><span data-icon="processes"></span><span id="h-processes"></span><span class="count" id="n-processes"></span></h2><div id="processes"></div></div>
+      <div class="section" id="services-section"><h2><span data-icon="connections"></span><span id="h-services"></span><span class="count" id="n-services"></span></h2><div id="services"></div></div>
+      <div class="section" id="scheduled-section" hidden><h2><span data-icon="calendar"></span><span id="h-scheduled"></span></h2><div id="scheduled"></div></div>
+    </div>
+    <section class="activity">
+      <div class="card chart" data-key="cpu"><div class="head"><h2><span data-icon="performance"></span><span id="h-activity"></span></h2><span class="span" id="span-cpu"></span></div><canvas></canvas></div>
+      <div class="card chart" data-key="memory"><div class="head"><h2><span data-icon="memory"></span><span id="h-held"></span></h2><span class="span" id="span-memory"></span></div><canvas></canvas></div>
+    </section>
+  </div>
+  <aside class="card details" id="details"></aside>
+</div>
+<div class="scrim" id="confirm"><div class="dialog" role="alertdialog">
+  <h2 id="confirm-title"></h2><p id="confirm-body"></p>
+  <div class="row"><button id="confirm-no"></button><button id="confirm-yes" class="danger"></button></div>
+</div></div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="../_shared/app.js"></script>
+<script>
+  let bridge, state = { strings: {}, language: "en", timezone: "UTC" };
+  let snap = { ready: false, processes: [], services: [], scheduled: [], failed: 0 };
+  let pending = null, chosen = null, kind = "all", minis = [];
+  const HISTORY = 60;                                  // two minutes of the page's own readings, every two seconds
+  const seen = { cpu: [], memory: [], each: new Map() };
+  const t = (key) => state.strings[key] ?? key;
+  const digits = (text) => state.language === "bn" ? String(text).replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]) : String(text);
+  const errorText = (code) => t("error." + code) !== "error." + code ? t("error." + code) : t("error.failed");
+  const share = (cpu) => cpu === null || cpu === undefined ? "—" : digits((cpu * 100).toFixed(cpu < 0.1 ? 1 : 0) + "%");
+  const bytes = (n) => n === null || n === undefined ? "—" : formatBytes(n, state);
+  const pid = (task) => task.id.startsWith("pid:") ? task.id.split(":")[1] : "—";
+  const cores = () => navigator.hardwareConcurrency || 1;
+  const KINDS = ["all", "apps", "background", "services", "scheduled"];
+
+  function status(message, isError = false) {
+    $("status").textContent = message;
+    $("status").className = "status" + (isError ? " err" : "");
+  }
+
+  async function act(method, id) {
+    const result = await askJson(bridge, method, id);
+    status(result.ok ? "" : errorText(result.error), !result.ok);
+    await refresh(true);
+  }
+
+  // Stopping something loses whatever it had not saved: it is asked about first.
+  function confirmStop(task) {
+    pending = task;
+    $("confirm-title").textContent = t("confirm.stop.title").replace("{name}", task.name);
+    $("confirm-body").textContent = t(task.kind === "service" ? "confirm.stop.service" : "confirm.stop.process");
+    $("confirm").classList.add("on");
+    $("confirm-no").focus();
+  }
+  function closeConfirm() { pending = null; $("confirm").classList.remove("on"); }
+
+  const stateBadge = (s) => el("span", { class: "state " + (s === "failed" || s === "zombie" ? "bad" : s === "running" ? "good"
+    : s === "stopped" || s === "stopping" || s === "starting" ? "warn" : "") }, t("state." + s));
+  const locked = () => el("span", { class: "lock", title: t("protected.hint") }, icon("lock"), t("protected"));
+  const ownerText = (x) => x.owner === "bluaos" ? mark(t("owner.bluaos"), "good") : t("owner." + x.owner);
+
+  function table(columns, rows, emptyKey, emptyIcon) {
+    if (!snap.ready) return emptyState(t("reading"), "clock");
+    if (rows.length === 0) return emptyState(t($("filter").value.trim() ? "empty.filter" : emptyKey), emptyIcon);
+    return el("table", {},
+      el("thead", {}, el("tr", {}, ...columns.map((c) => el("th", { class: c.num ? "num" : "" }, t(c.label))), el("th"))),
+      el("tbody", {}, rows));
+  }
+
+  function matches(task) {
+    const needle = $("filter").value.trim().toLowerCase();
+    return !needle || task.name.toLowerCase().includes(needle) || task.detail.toLowerCase().includes(needle);
+  }
+
+  function moves(x) {
+    return [x.can_restart ? actionButton("restart", "reload", t("action.restart"), () => act("restart", x.id)) : null,
+            x.can_stop ? actionButton("stop", "stop", t("action.stop"), () => confirmStop(x)) : null];
+  }
+
+  function row(x) {
+    const tr = el("tr", { class: (x.state === "failed" ? "bad" : "") + (x.owner === "bluaos" ? " ours" : "") + (x.id === chosen ? " selected" : ""),
+      dataset: { id: x.id, state: x.state, owner: x.owner } },
+      el("td", { class: "name", title: x.detail || x.name }, el("div", {}, icon(x.kind === "service" ? "connections" : "processes"), el("span", {}, x.name))),
+      el("td", { class: "num" }, digits(pid(x))),
+      el("td", { class: "plain" }, ownerText(x)),
+      el("td", { class: "num" }, share(x.cpu)),
+      el("td", { class: "num" }, bytes(x.memory_bytes)),
+      el("td", {}, stateBadge(x.state)),
+      el("td", { class: "actions" }, ...moves(x), x.protected || x.owner === "bluaos" ? locked() : null));
+    tr.addEventListener("click", (e) => { if (!e.target.closest("button")) { chosen = x.id; render(); } });
+    tr.tabIndex = 0;                          // the keyboard reaches each row: Enter or Space shows its details
+    tr.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && e.target === tr) { e.preventDefault(); chosen = x.id; render(); }
+    });
+    return tr;
+  }
+
+  // The four counts, from what the lists say: nothing here is an estimate.
+  function stats(processes, services) {
+    const busy = processes.reduce((sum, p) => sum + (p.cpu || 0), 0) / cores();
+    const held = processes.reduce((sum, p) => sum + (p.memory_bytes || 0), 0);
+    const running = services.filter((s) => s.state === "running").length;
+    const rows = [["processes", "processes", digits(processes.length), digits(t("stat.running").replace("{n}", processes.filter((p) => p.state === "running").length))],
+                  ["cpu", "cpu", share(busy), digits(t("stat.cores").replace("{n}", cores()))],
+                  ["memory", "processes", bytes(held), t("stat.held")],
+                  ["services", "settings", digits(running), digits(t("stat.of").replace("{n}", services.length))]];
+    $("stats").replaceChildren(...rows.map(([key, glyph, figure, under]) => el("div", { class: "card stat", dataset: { key } },
+      el("div", { class: "what" }, icon(glyph), t("stat." + key)), el("strong", {}, snap.ready ? figure : "—"), el("small", {}, snap.ready ? under : ""))));
+  }
+
+  function remember() {
+    const processes = snap.processes;
+    seen.cpu.push(processes.reduce((sum, p) => sum + (p.cpu || 0), 0) / cores());
+    seen.memory.push(processes.reduce((sum, p) => sum + (p.memory_bytes || 0), 0));
+    for (const list of [seen.cpu, seen.memory]) while (list.length > HISTORY) list.shift();
+    for (const task of [...processes, ...snap.services]) {
+      const mine = seen.each.get(task.id) || { cpu: [], memory: [] };
+      mine.cpu.push(task.cpu || 0); mine.memory.push(task.memory_bytes || 0);
+      while (mine.cpu.length > HISTORY) { mine.cpu.shift(); mine.memory.shift(); }
+      seen.each.set(task.id, mine);
+    }
+  }
+
+  function draw(canvas, values, ceiling, colour, grid = true) {
+    const ratio = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+    const g = canvas.getContext("2d");
+    g.scale(ratio, ratio);
+    const left = 6, right = w - 4, top = 6, bottom = h - 6;
+    g.strokeStyle = "#12405D"; g.lineWidth = 1;
+    if (grid) {
+      for (let i = 0; i <= 4; i++) { const y = Math.round(top + i * (bottom - top) / 4) + .5; g.beginPath(); g.moveTo(left, y); g.lineTo(right, y); g.stroke(); }
+      for (let i = 0; i <= 6; i++) { const x = Math.round(left + i * (right - left) / 6) + .5; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bottom); g.stroke(); }
+    }
+    if (values.length < 2) return;
+    g.beginPath();
+    values.forEach((v, i) => {
+      const x = left + i / (values.length - 1) * (right - left);
+      const y = bottom - Math.min(Math.max(v / Math.max(ceiling, 1e-9), 0), 1) * (bottom - top);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.strokeStyle = colour; g.lineWidth = 2; g.stroke();
+  }
+
+  function details(all) {
+    const x = all.find((task) => task.id === chosen);
+    if (!x) {
+      $("details").replaceChildren(el("h2", {}, icon("info"), t("details")), emptyState(t(snap.ready ? "details.none" : "reading"), "processes"));
+      return;
+    }
+    const facts = [["details.pid", digits(pid(x))], ["details.status", t("state." + x.state)], ["details.cpu", share(x.cpu)],
+                   ["details.memory", bytes(x.memory_bytes)], ["details.owner", x.owner === "bluaos" ? t("owner.bluaos") : t("owner." + x.owner)]];
+    if (x.user) facts.push(["details.user", x.user]);
+    const canvases = minis = [el("canvas", {}), el("canvas", {})];
+    $("details").replaceChildren(...[
+      el("h2", {}, icon("info"), t("details")),
+      el("div", { class: "who", dataset: { id: x.id } },
+        el("div", { class: "avatar" }, icon(x.kind === "service" ? "connections" : "processes")),
+        el("div", { style: "min-width:0" }, el("b", {}, x.name), el("div", { class: "muted", title: x.detail }, x.detail || ""))),
+      el("div", { class: "facts" }, ...facts.map(([key, value]) => el("div", { class: "fact" }, el("span", {}, t(key)), el("b", {}, value)))),
+      el("div", { class: "moves" }, ...(x.can_stop || x.can_restart ? moves(x).filter(Boolean)
+        : [el("button", { class: "danger", disabled: "", dataset: { action: "stop" }, title: t("protected.hint") }, icon("lock"), t("action.stop"))])),
+      el("div", { class: "note" }, x.protected || x.owner === "bluaos" ? t("protected.hint") : t(x.kind === "service" ? "confirm.stop.service" : "confirm.stop.process")),
+      el("div", { class: "minis" },
+        el("div", { class: "mini" }, el("small", {}, t("details.cpu")), canvases[0]),
+        el("div", { class: "mini" }, el("small", {}, t("details.memory")), canvases[1]))].filter(Boolean));
+    requestAnimationFrame(drawMinis);
+  }
+
+  // The chosen one's own two minutes, drawn again with every reading.
+  function drawMinis() {
+    const mine = seen.each.get(chosen);
+    if (!mine || minis.length !== 2 || !minis[0].isConnected) return;
+    draw(minis[0], mine.cpu, Math.max(...mine.cpu, 0.05) * 1.2, "#1EA9FF");
+    draw(minis[1], mine.memory, Math.max(...mine.memory, 1) * 1.2, "#AA78FF");
+  }
+
+  function charts() {
+    drawMinis();
+    draw(document.querySelector(".chart[data-key=cpu] canvas"), seen.cpu, 1, "#1EA9FF");
+    draw(document.querySelector(".chart[data-key=memory] canvas"), seen.memory, Math.max(...seen.memory, 1) * 1.2, "#AA78FF");
+  }
+
+  function render() {
+    document.documentElement.lang = state.language;
+    document.title = t("title");
+    $("title").textContent = t("title");
+    $("subtitle").textContent = t("subtitle");
+    $("filter").placeholder = t("filter");
+    $("refresh").replaceChildren(icon("reload"), t("refresh"));
+    $("h-processes").textContent = t("processes");
+    $("h-services").textContent = t("services");
+    $("h-scheduled").textContent = t("scheduled");
+    $("h-activity").textContent = t("activity");
+    $("h-held").textContent = t("stat.memory");
+    $("span-cpu").textContent = t("window");
+    $("span-memory").textContent = t("window");
+    $("confirm-no").textContent = t("confirm.cancel");
+    $("confirm-yes").textContent = t("action.stop");
+    setAttention($("attention"), `${t("attention")}: ${digits(snap.failed)}`, snap.failed > 0);
+    const kinds = KINDS.filter((k) => k !== "scheduled" || snap.scheduled.length);
+    if (!kinds.includes(kind)) kind = "all";
+    $("kinds").replaceChildren(...kinds.map((k) => el("button", { "aria-pressed": String(k === kind), dataset: { kind: k },
+      onclick: () => { kind = k; render(); } }, t("kind." + k))));
+    const columns = [{ label: "col.name" }, { label: "col.pid", num: true }, { label: "col.owner" }, { label: "col.cpu", num: true },
+      { label: "col.memory", num: true }, { label: "col.state" }];
+
+    // Applications are what the owner started; the background is Blu AOS's own and the system's.
+    const wanted = (p) => kind === "all" || (kind === "apps" ? p.owner === "user" : kind === "background" && p.owner !== "user");
+    const processes = snap.processes.filter(matches).filter(wanted);
+    $("processes-section").hidden = !["all", "apps", "background"].includes(kind);
+    $("n-processes").textContent = snap.ready ? digits(processes.length) : "";
+    $("processes").replaceChildren(table(columns, processes.map(row), "empty.processes", "operations"));
+
+    const services = snap.services.filter(matches);
+    $("services-section").hidden = !["all", "services"].includes(kind);
+    $("n-services").textContent = snap.ready ? digits(services.length) : "";
+    $("services").replaceChildren(table(columns, services.map(row), "empty.services", "connections"));
+
+    $("scheduled-section").hidden = snap.scheduled.length === 0 || !["all", "scheduled"].includes(kind);   // shown once there are any
+    const scheduled = snap.scheduled.map((j) => el("tr", { class: j.last_result === "failed" ? "bad" : "",
+      dataset: { id: j.id, enabled: String(j.enabled) } },
+      el("td", { class: "name" }, el("div", {}, j.name), el("div", { class: "muted" }, t(j.enabled ? "enabled" : "disabled"))),
+      el("td", { class: "plain" }, j.schedule),
+      el("td", { class: "num" }, formatDate(j.next_run, state) ?? "—"),
+      el("td", { class: "num" }, formatDate(j.last_run, state) ?? t("never")),
+      el("td", {}, j.last_result === null ? el("span", { class: "muted" }, t("result.none"))
+        : mark(t("result." + j.last_result), j.last_result === "failed" ? "bad" : "good"),
+        j.last_error ? el("div", { class: "danger" }, j.last_error) : null),
+      el("td", { class: "actions" }, el("button", {
+        dataset: { action: j.enabled ? "disable" : "enable" },
+        onclick: () => act(j.enabled ? "disable" : "enable", j.id),
+      }, t("action." + (j.enabled ? "disable" : "enable"))))));
+    $("scheduled").replaceChildren(snap.scheduled.length ? el("table", {},
+      el("thead", {}, el("tr", {}, ...["col.name", "col.schedule", "col.next", "col.last", "col.result"].map((k) => el("th", {}, t(k))), el("th"))),
+      el("tbody", {}, scheduled)) : "");
+
+    const all = [...snap.processes, ...snap.services];
+    if (snap.ready && !all.some((task) => task.id === chosen)) chosen = all[0]?.id ?? null;     // the first, until one is chosen
+    document.querySelectorAll("tbody tr.selected").forEach((tr) => tr.classList.toggle("selected", tr.dataset.id === chosen));
+    stats(snap.processes, snap.services);
+    details(all);
+    charts();
+  }
+
+  async function refresh(always = false) {
+    const next = await askJson(bridge, "snapshot");
+    const differs = always || changed(snap, next);
+    snap = next;
+    if (snap.ready) remember();
+    if (differs) {
+      const kept = $("page-body").scrollTop;           // the lists are rebuilt: stay where you were
+      render();
+      $("page-body").scrollTop = kept;
+    } else {
+      charts();
+    }
+  }
+
+  document.querySelectorAll("[data-icon]").forEach((slot) => slot.replaceWith(icon(slot.dataset.icon)));
+  $("filter").addEventListener("input", render);
+  $("confirm-no").onclick = closeConfirm;
+  $("confirm").addEventListener("click", (e) => { if (e.target === $("confirm")) closeConfirm(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeConfirm(); });
+  $("confirm-yes").onclick = () => { const task = pending; closeConfirm(); if (task) act("stop", task.id); };
+  $("refresh").addEventListener("click", () => refresh(true));
+  window.addEventListener("resize", () => { charts(); if (snap.ready) render(); });
+  connectBridge("tasks", (s) => { state = s; if (bridge) render(); }).then(async (b) => {
+    bridge = b;
+    $("disc").replaceChildren(icon("processes"));
+    await refresh(true);
+    setInterval(() => refresh(), 2000);
+    document.body.dataset.ready = "1";
+  });
+</script>
+</body>
+</html>

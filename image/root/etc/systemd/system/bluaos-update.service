@@ -1,0 +1,22 @@
+# Blu AOS's updates (bluaos/update.py): check the update server on the local network, and install a signed package
+# into the system copy that is not running, checked file by file and then block by block, for the next start to try.
+# Started by bluaos-update.path whenever the shell asks; it runs as root (it writes the other copy's partitions and the
+# boot partition) and trusts nothing in the request but which of three things to do.
+
+[Unit]
+Description=Blu AOS: updates
+ConditionKernelCommandLine=bluaos.root=disk
+After=network-online.target
+
+[Service]
+Type=exec
+WorkingDirectory=/opt/bluaos
+ExecStart=/usr/bin/python3 -m bluaos.update request
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=infinity

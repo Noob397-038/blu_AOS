@@ -1,0 +1,16 @@
+#!/bin/sh
+# Whether bluaos-drivers.service has anything to do at this start (its ExecCondition): only when the PC has
+# a device by one of the makers the driver set has drivers for (/usr/lib/bluaos/drivers/vendors, written
+# when the image is built), or a choice from an earlier start to look at again. Most PCs have neither,
+# and then nothing of it runs at all.
+SET=${BLUAOS_DRIVERS_SET:-/usr/lib/bluaos/drivers}
+ROOT=${BLUAOS_ROOT:-}
+[ -s "$ROOT/etc/modprobe.d/bluaos-drivers.conf" ] && exit 0
+[ -r "$SET/vendors" ] || exit 1
+makers=" $(tr '\n' ' ' < "$SET/vendors") "
+for file in "$ROOT"/sys/bus/pci/devices/*/vendor; do
+    [ -r "$file" ] || continue
+    read -r maker < "$file" || continue
+    case "$makers" in *" ${maker#0x} "*) exit 0 ;; esac
+done
+exit 1

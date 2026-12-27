@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Browser</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    html, body { overflow: hidden; }
+    /* The design's Browser (screens/1920x1080/browser.png): the tabs as panels, then the toolbar in one. */
+    #chrome { background: transparent; padding: 12px 16px 12px; }
+    .tabs { display: flex; gap: 8px; align-items: center; padding: 0 0 12px; overflow: hidden; }
+    .tab { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 260px; flex: 0 1 240px; height: 44px;
+      padding-inline: 14px 6px; border: 1px solid #16344D; border-radius: 9px 9px 0 0; color: var(--text-2); background: #061727;
+      transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+    .tab:hover { background: var(--hover); color: var(--blu-text); }
+    .tab[aria-selected="true"] { background: #0A2236; border-color: #1E5F88; color: var(--blu-text); }
+    .tab > .icon { width: 15px; height: 15px; color: var(--blu-accent-soft); }
+    .tab .label { flex: 1; min-width: 0; height: 30px; padding: 0 6px; justify-content: flex-start; border: 0; background: none;
+      color: inherit; font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+    .tab .label:hover:not([disabled]), .tab .label:active:not([disabled]) { background: none; transform: none; }
+    .tab .x { width: 24px; height: 24px; padding: 0; flex: none; border: 0; background: none; border-radius: 7px; color: var(--text-3); opacity: 0; }
+    .tab:hover .x, .tab[aria-selected="true"] .x, .tab .x:focus-visible { opacity: 1; }
+    .tab .x:hover:not([disabled]) { background: var(--press); color: var(--blu-text); }
+    .tab .x .icon { width: 12px; height: 12px; stroke-width: 2.2; }
+    .tab .by-blu { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--blu-accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--blu-accent) 22%, transparent); }
+    .spin { width: 13px; height: 13px; flex: none; border-radius: 50%; border: 2px solid var(--press); border-top-color: var(--text-2);
+      animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #new-tab { width: 44px; height: 44px; margin-inline-start: 2px; background: #071A2A; border-color: #1A3852; }
+    .spacer { flex: 1; }
+    .toolbar { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--panel-wash, var(--blu-panel)); }
+    .toolbar > button.square { width: 42px; height: 38px; background: #071A2A; border-color: #1A3852; }
+    .toolbar .address { flex: 1; min-width: 0; position: relative; }
+    .toolbar .address > .icon { position: absolute; left: 12px; top: 11px; color: var(--text-3); pointer-events: none; }
+    .toolbar input { width: 100%; height: 38px; padding-inline-start: 36px; border-radius: 7px; background: #071C2D; border-color: #1A4767; }
+    #secure { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border: 1px solid #1B4664; border-radius: 7px;
+      background: #0B2841; color: var(--blu-accent-soft); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; }
+    #secure[hidden] { display: none; }
+    #secure .icon { width: 12px; height: 12px; }
+    #secure.open { color: var(--blu-warning); border-color: #6B5228; background: #2A2111; }
+    #go { height: 38px; padding: 0 12px; gap: 6px; }
+    .toolbar #bookmark[aria-pressed="true"] { color: var(--blu-text); background: transparent; border-color: transparent; }
+    .toolbar button[data-on="1"] { background: var(--raised); border-color: var(--line-2); color: var(--blu-text); }
+    .notice { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); flex-wrap: wrap;
+      font-size: 13px; animation: arrive var(--slow) var(--ease) both; }
+    .notice .text { flex: 1; min-width: 200px; }
+    .notice button { height: 30px; }
+    .notice.agent { border: 1px solid color-mix(in srgb, var(--blu-accent) 55%, transparent); margin: 0 10px 10px; border-radius: 12px;
+      background: color-mix(in srgb, var(--blu-accent) 9%, transparent); }
+    .notice.agent .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--blu-accent);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--blu-accent) 22%, transparent); animation: pulse 1.6s var(--ease) infinite; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--blu-accent) 0%, transparent); } }
+    .notice label { display: inline-flex; gap: 8px; align-items: center; color: var(--text-2); cursor: pointer; }
+    .notice.private .text { color: var(--text-2); }
+    .badge.private { color: var(--blu-text); border-color: var(--line-2); }
+    #cover { position: fixed; left: 0; right: 0; bottom: 0; overflow: auto; background: var(--blu-background); }
+    #cover > .card { max-width: 560px; margin: 56px auto; padding: 28px; display: flex; flex-direction: column; gap: 12px;
+      animation: arrive var(--slow) var(--ease) both; }
+    /* Blu AOS's start page, as the design's new tab */
+    #cover > #start { max-width: none; margin: 0 16px 16px; min-height: calc(100% - 16px); padding: 48px 28px 28px; align-items: center;
+      justify-content: center; gap: 0; background: radial-gradient(circle at 50% 38%, #0B2E4D 0, #061524 46%, #040E19 100%);
+      border-color: #16344D; }
+    #start .mark { display: grid; grid-template-columns: 16px 16px; gap: 5px; margin-bottom: 22px; }
+    #start .mark i { width: 16px; height: 16px; border-radius: 4px; background: linear-gradient(135deg, #38BAFF, #126BFF); }
+    #start .word { font-size: 46px; line-height: 52px; font-weight: 700; letter-spacing: -1.4px; margin-bottom: 20px; }
+    #start .word b { color: #4FB4FF; font-weight: 700; }
+    #cover > #start h2 { font-size: 14px; line-height: 20px; font-weight: 400; color: #83A3C0; letter-spacing: 0; margin-bottom: 46px; }
+    #start .big { position: relative; width: min(650px, 100%); }
+    #start .big .icon { position: absolute; left: 20px; top: 19px; width: 20px; height: 20px; color: var(--text-2); }
+    #start .big input { width: 100%; height: 58px; padding: 0 76px 0 52px; font-size: 15px; border-radius: 10px; background: #071C2D;
+      border-color: #1F4F73; }
+    #start .big kbd { position: absolute; right: 18px; top: 21px; font: 500 10px/16px var(--font); color: var(--text-3); letter-spacing: .6px; }
+    #start .hint { margin: 14px 0 34px; font-size: 11.5px; color: var(--text-3); text-align: center; }
+    #start .dials { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+    #start .dials a { width: 148px; height: 122px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      padding: 10px; border: 1px solid #16344D; border-radius: 10px; background: #071C2D; color: var(--blu-text); font-size: 14px;
+      text-align: center; cursor: pointer; overflow: hidden; transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease); }
+    #start .dials a:hover { background: #0B2740; border-color: #22577B; }
+    #start .dials a .icon { width: 26px; height: 26px; color: var(--blu-accent); stroke-width: 1.5; }
+    #start .dials a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #cover > .card h2 { font-size: 20px; line-height: 26px; letter-spacing: -.015em; }
+    #cover > .card .tile { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 4px;
+      background: var(--hover); border: 1px solid var(--line); color: var(--text-2); }
+    #cover > .card .tile .icon { width: 22px; height: 22px; }
+    .card .url { overflow-wrap: anywhere; color: var(--text-3); font: 12.5px/18px var(--mono); }
+    .card.blocked { border-color: var(--danger-line); }
+    .card.blocked .tile { color: var(--blu-danger); background: var(--danger-soft); border-color: var(--danger-line); }
+    .card > div:last-child:has(button) { margin-top: 8px; }
+    .quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+    .quick a { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: var(--radius-s); cursor: pointer;
+      color: var(--blu-text); background: var(--blu-background); border: 1px solid var(--line); overflow: hidden; white-space: nowrap;
+      text-overflow: ellipsis; transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease); }
+    .quick a:hover { background: var(--hover); border-color: var(--line-2); }
+    .quick a .icon { color: var(--text-2); }
+    .panel { display: flex; flex-direction: column; height: 100%; padding: 22px 28px; gap: 16px; animation: arrive var(--slow) var(--ease) both; }
+    .panel .nav { display: flex; gap: 10px; align-items: flex-start; }
+    .panel .nav .close { margin-inline-start: auto; flex: none; }
+    .panel .list { overflow: auto; flex: 1; min-height: 0; }
+    .panel .list > .row { flex-wrap: nowrap; }
+    .row .main { flex: 1; min-width: 0; }
+    .row .main a { color: var(--blu-text); cursor: pointer; font-weight: 500; text-underline-offset: 3px; }
+    .row .main a:hover { text-decoration: underline; }
+    .row .sub { font-size: 12px; line-height: 18px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row button { height: 30px; padding: 0 11px; flex: none; }
+    .row > .muted { font-size: 12.5px; white-space: nowrap; }
+    form.login { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .checks { display: flex; flex-direction: column; background: var(--blu-panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    .checks label { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer;
+      transition: background var(--fast) var(--ease); }
+    .checks label:last-child { border-bottom: 0; }
+    .checks label:hover { background: var(--hover); }
+    @media (max-width: 760px) { .panel { padding: 16px; } .panel .nav { flex-wrap: wrap; } #private .words { display: none; } }
+  </style>
+</head>
+<body>
+<div id="chrome">
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="toolbar">
+    <button id="back" class="square" data-action="back"></button>
+    <button id="forward" class="square" data-action="forward"></button>
+    <button id="reload" class="square" data-action="reload"></button>
+    <button id="home" class="square" data-action="home"></button>
+    <span id="secure" hidden></span>
+    <div class="address"><input type="text" id="address" autocomplete="off" spellcheck="false"></div>
+    <button id="go" data-action="go"></button>
+    <button id="join-blu" class="primary" data-action="join-blu" hidden></button>
+    <button id="bookmark" class="square" data-action="bookmark" aria-pressed="false"></button>
+    <button id="library" class="square" data-action="library"></button>
+    <button id="private" class="quiet" data-action="private"></button>
+  </div>
+  <div class="notice agent" id="agent" role="status" hidden>
+    <span class="dot"></span><span class="text"><strong id="agent-banner"></strong> <span id="agent-task" class="muted"></span></span>
+    <button id="takeover" data-action="takeover"></button>
+  </div>
+  <div class="notice" id="prompt" role="alertdialog" hidden>
+    <span class="text" id="prompt-text"></span>
+    <label id="prompt-remember-label"><input type="checkbox" id="prompt-remember"><span id="prompt-remember-text"></span></label>
+    <button id="prompt-allow" class="primary" data-action="allow"></button>
+    <button id="prompt-block" data-action="block"></button>
+  </div>
+  <div class="notice private" id="private-note" hidden><span class="badge private" id="private-badge"></span><span class="text" id="private-text"></span></div>
+</div>
+
+<main id="cover" hidden></main>
+
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="../_shared/app.js"></script>
+<script>
+  let bridge, state = { strings: {}, language: "en", timezone: "UTC", tabs: [], active: "", downloads: [] };
+  let panel = null;          // which library section is open, or null
+  let lib = { bookmarks: [], history: [], permissions: [], logins: [] };
+  let historyQuery = "", message = "", messageIsError = false;
+  const t = (key) => state.strings[key] ?? key;
+  const known = (key, fallback) => state.strings[key] ?? fallback;
+  const activeTab = () => state.tabs.find((x) => x.id === state.active) || null;
+  const hostOf = (url) => { try { return new URL(url).host; } catch { return ""; } };
+  const originOf = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.origin : ""; } catch { return ""; } };
+  const labelOf = (tab) => tab.title || hostOf(tab.url) || t("tab.new");
+
+  function say(result, okText) {
+    message = result.ok === false ? known("error." + result.error, t("error.failed")) : (okText || "");
+    messageIsError = result.ok === false;
+  }
+
+  // --- what covers the page ------------------------------------------------------------
+  function coverKind() {
+    const tab = activeTab();
+    if (panel) return "panel";
+    if (!tab) return "start";
+    if (tab.blocked) return "blocked";
+    if (tab.failed) return "failed";
+    if (!tab.url) return "start";
+    return null;
+  }
+
+  function reportHeight() {
+    const covered = coverKind() !== null;
+    const h = covered ? window.innerHeight : Math.ceil($("chrome").getBoundingClientRect().height);
+    $("cover").style.top = Math.ceil($("chrome").getBoundingClientRect().height) + "px";
+    if (bridge) bridge.setChromeHeight(h);
+  }
+
+  // --- tabs and toolbar ----------------------------------------------------------------
+  // Give a control its icon (and words), touching it only when that changes, so a state pushed
+  // while the pointer is on it does not restart its hover.
+  function face(node, iconName, text = "", options = {}) {
+    const key = `${iconName}|${text}|${options.filled ? 1 : 0}`;
+    if (node.dataset.face === key) return;
+    node.dataset.face = key;
+    node.replaceChildren(icon(iconName, options), ...(text ? [el("span", { class: "words" }, text)] : []));
+  }
+
+  function renderTabs() {
+    const box = $("tabs");
+    box.textContent = "";
+    for (const tab of state.tabs) {
+      const selected = tab.id === state.active;
+      box.append(el("div", { class: "tab", role: "tab", "aria-selected": String(selected), dataset: { id: tab.id, agent: String(!!tab.agent) } },
+        tab.agent ? el("span", { class: "by-blu", title: t("tab.by_blu") }) : tab.loading ? el("span", { class: "spin" }) : icon("globe"),
+        el("button", { class: "label", dataset: { action: "activate" }, onclick: () => bridge.activate(tab.id, refreshAfter) }, labelOf(tab)),
+        el("button", { class: "x", "aria-label": t("tab.close"), title: t("tab.close"), dataset: { action: "close-tab" },
+          onclick: () => bridge.closeTab(tab.id, refreshAfter) }, icon("close"))));
+    }
+    box.append(el("button", { id: "new-tab", class: "quiet square", dataset: { action: "new-tab" }, "aria-label": t("tab.new"), title: t("tab.new"),
+      onclick: async () => { await askJson(bridge, "newTab", ""); $("address").focus(); } }, icon("plus")));
+    box.append(el("span", { class: "spacer" }));
+    if (state.private) box.append(el("span", { class: "badge private", dataset: { badge: "private" } }, icon("private"), t("private.badge")));
+  }
+
+  function renderToolbar() {
+    const tab = activeTab();
+    const name = (node, key) => { node.setAttribute("aria-label", t(key)); node.title = t(key); };
+    face($("back"), "back"); name($("back"), "nav.back");
+    face($("forward"), "forward"); name($("forward"), "nav.forward");
+    const loading = !!(tab && tab.loading);
+    face($("reload"), loading ? "close" : "reload");
+    $("reload").dataset.action = loading ? "stop" : "reload";
+    name($("reload"), loading ? "nav.stop" : "nav.reload");
+    face($("home"), "home"); name($("home"), "nav.home");
+    $("back").disabled = !(tab && tab.can_back);
+    $("forward").disabled = !(tab && tab.can_forward);
+    $("address").placeholder = t("address");
+    const shown = tab ? tab.url : "";
+    if (document.activeElement !== $("address")) $("address").value = shown;
+    const bookmarked = !!state.bookmark;
+    face($("bookmark"), "star", "", { filled: bookmarked });
+    $("bookmark").setAttribute("aria-pressed", String(bookmarked));
+    name($("bookmark"), bookmarked ? "bookmark.remove" : "bookmark.add");
+    $("bookmark").disabled = !(tab && originOf(tab.url) && !tab.blocked);
+    // An online meeting's page: Blu can join it (Agent mode, its own profile), and record it.
+    const meeting = !!(tab && !state.private && !state.agent && /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(\?.*)?$/.test(tab.url || ""));
+    $("join-blu").hidden = !meeting;
+    if (meeting) $("join-blu").textContent = t("join_blu");
+    face($("library"), "menu"); name($("library"), "panel.open");
+    if ($("go").dataset.face !== t("go")) { $("go").dataset.face = t("go"); $("go").replaceChildren(el("span", { class: "words" }, t("go")), icon("forward")); }
+    const scheme = tab && tab.url ? (tab.url.split(":")[0] || "").toLowerCase() : "";
+    $("secure").hidden = !(scheme === "https" || scheme === "http");
+    if (!$("secure").hidden) {
+      const host = (originOf(tab.url) || "").replace(/^https?:\/\//, "");
+      $("secure").className = scheme === "https" ? "" : "open";
+      setFace($("secure"), scheme === "https" ? "lock" : "warning", scheme === "https" ? host : t("not_secure"));
+      $("secure").title = t(scheme === "https" ? "secure" : "not_secure");
+    }
+    $("library").dataset.on = panel ? "1" : "0";
+    face($("private"), "private", state.private ? t("private.close") : t("private.open"));
+  }
+
+  function renderNotices() {
+    const agent = state.agent;
+    $("agent").hidden = !agent;
+    if (agent) {
+      $("agent-banner").textContent = t("agent.banner");
+      $("agent-task").textContent = agent.task ? `— ${agent.task}` : "";
+      $("takeover").textContent = t("agent.takeover");
+    }
+    const prompt = state.prompt;
+    $("prompt").hidden = !prompt;
+    if (prompt) {
+      const feature = prompt.features.map((f) => t("permission." + f)).join(t("permission.and"));
+      $("prompt").dataset.id = prompt.id;
+      $("prompt-text").textContent = t("permission.wants").replace("{site}", prompt.origin).replace("{feature}", feature);
+      $("prompt-remember-label").hidden = !prompt.can_remember;
+      $("prompt-remember-text").textContent = t("permission.remember");
+      $("prompt-allow").textContent = t("permission.allow");
+      $("prompt-block").textContent = t("permission.block");
+    }
+    $("private-note").hidden = !state.private;
+    setFace($("private-badge"), "private", t("private.badge"));
+    $("private-text").textContent = t("private.note");
+  }
+
+  // --- the cover: start, blocked, failed, and the library panel ---------------------------
+  // A page kept or visited: a real link (href), so Tab reaches it and Enter opens it, as a click does.
+  const link = (url, text) => el("a", { href: url, dataset: { open: url },
+    onclick: async (e) => { e.preventDefault(); panel = null; await askJson(bridge, "open", url); } }, text);
+
+  // Blu AOS's start page, as the design's new tab: the mark, a search, and the pages kept as bookmarks.
+  function startCard() {
+    const search = el("input", { type: "text", id: "start-search", autocomplete: "off", spellcheck: "false", placeholder: t("start.search") });
+    search.addEventListener("keydown", async (e) => {
+      if (e.key !== "Enter" || !search.value.trim()) return;
+      e.preventDefault();
+      say(await askJson(bridge, "open", search.value));
+      render();
+    });
+    return el("div", { class: "card", id: "start" },
+      el("div", { class: "mark" }, el("i"), el("i"), el("i"), el("i")),
+      el("div", { class: "word" }, el("b", {}, "Blu"), " AOS"),
+      el("h2", {}, t("start.title")),
+      el("label", { class: "big" }, icon("search"), search, el("kbd", {}, "ENTER")),
+      el("div", { class: "hint" }, t(lib.bookmarks.length ? "start.hint" : "start.none")),
+      lib.bookmarks.length ? el("div", { class: "dials quick", id: "quick" }, lib.bookmarks.slice(0, 8).map((b) => {
+        const a = link(b.url, "");
+        a.append(icon("globe"), el("span", {}, b.title || b.url));
+        a.title = b.url;
+        return a;
+      })) : null);
+  }
+
+  function blockedCard(tab) {
+    return el("div", { class: "card blocked", id: "blocked", role: "alert", dataset: { code: tab.blocked.code } },
+      el("span", { class: "tile" }, icon("shield")),
+      el("h2", {}, t("blocked.title")),
+      el("div", { id: "blocked-reason" }, known("blocked." + tab.blocked.code, t("blocked.other"))),
+      el("div", { class: "url" }, `${t("blocked.site")}: ${tab.blocked.url}`),
+      el("div", {}, el("button", { id: "dismiss", dataset: { action: "dismiss" }, onclick: async () => { await askJson(bridge, "dismissNotice"); } },
+        icon("back"), t("blocked.back"))));
+  }
+
+  function failedCard(tab) {
+    return el("div", { class: "card", id: "failed", role: "alert" },
+      el("span", { class: "tile" }, icon("network")),
+      el("h2", {}, t("failed.title")), el("div", { class: "muted" }, t("failed.body")),
+      el("div", { class: "url" }, tab.failed),
+      el("div", {}, el("button", { dataset: { action: "retry" }, onclick: () => bridge.reload(refreshAfter) }, icon("reload"), t("nav.reload"))));
+  }
+
+  const SECTIONS = ["bookmarks", "history", "downloads", "permissions", "logins", "clear"];
+
+  async function openPanel(name, keepMessage = false) {
+    panel = name;
+    if (!keepMessage) { message = ""; messageIsError = false; }
+    lib = await askJson(bridge, "library");
+    if (name === "history" && historyQuery) lib.history = await askJson(bridge, "searchHistory", historyQuery);
+    render();
+  }
+
+  const EMPTY_ICONS = { bookmarks: "star", history: "clock", downloads: "download", permissions: "shield", logins: "key" };
+  function emptyOr(rows, key) { return rows.length ? rows : [emptyState(t("empty." + key), EMPTY_ICONS[key])]; }
+
+  function section() {
+    const tab = activeTab();
+    if (panel === "bookmarks") {
+      return emptyOr(lib.bookmarks.map((b) => el("div", { class: "row", dataset: { id: b.id } },
+        el("div", { class: "main" }, link(b.url, b.title), el("div", { class: "sub" }, b.url)),
+        el("button", { dataset: { action: "remove-bookmark" }, onclick: async () => { await askJson(bridge, "removeBookmark", b.id); await openPanel("bookmarks"); } }, t("remove")))), "bookmarks");
+    }
+    if (panel === "history") {
+      return [el("input", { type: "search", id: "history-search", placeholder: t("history.search"), value: historyQuery,
+          oninput: async (e) => { historyQuery = e.target.value; lib.history = await askJson(bridge, "searchHistory", historyQuery); renderList(); } }),
+        el("div", { class: "list", id: "list" }, historyRows())];
+    }
+    if (panel === "downloads") {
+      return emptyOr(state.downloads.map((d) => el("div", { class: "row", dataset: { state: d.state } },
+        el("div", { class: "main" }, el("div", {}, d.name),
+          el("div", { class: "sub" }, `${t("downloads.saved")}: ${d.saved_to}`)),
+        el("span", { class: "badge" + (d.state === "failed" ? " danger" : "") },
+          d.state === "progress" && d.total ? `${t("downloads.progress")} ${formatBytes(d.received, state)} / ${formatBytes(d.total, state)}` : t("downloads." + d.state)))), "downloads");
+    }
+    if (panel === "permissions") {
+      return [el("div", { class: "muted" }, t("permission.note")),
+        el("div", { class: "list" }, emptyOr(lib.permissions.map((p) => el("div", { class: "row", dataset: { origin: p.origin, feature: p.feature } },
+          el("div", { class: "main" }, p.origin, el("div", { class: "sub" }, t("permission." + p.feature))),
+          el("span", { class: "badge" + (p.decision === "deny" ? " danger" : "") }, t(p.decision === "allow" ? "permission.allowed" : "permission.blocked")),
+          el("button", { dataset: { action: "reset-permission" }, onclick: async () => { await askJson(bridge, "resetPermission", p.origin, p.feature); await openPanel("permissions"); } }, t("permission.reset")))), "permissions"))];
+    }
+    if (panel === "logins") {
+      const origin = tab ? originOf(tab.url) : "";
+      const form = el("form", { class: "login", id: "login-form", onsubmit: async (e) => {
+          e.preventDefault();
+          const user = $("login-user"), pass = $("login-pass");
+          const result = await askJson(bridge, "saveLogin", tab ? tab.url : "", user.value, pass.value);
+          say(result, t("logins.saved"));
+          if (result.ok) { user.value = ""; pass.value = ""; }
+          await openPanel("logins", true);
+        } },
+        el("span", { class: "muted", id: "login-site" }, origin ? `${t("logins.site")}: ${origin}` : t("logins.none_here")),
+        el("input", { type: "text", id: "login-user", placeholder: t("logins.username"), autocomplete: "off" }),
+        el("input", { type: "password", id: "login-pass", placeholder: t("logins.password"), autocomplete: "new-password" }),
+        el("button", { type: "submit", class: "primary", id: "login-save", dataset: { action: "save-login" } }, t("logins.save")));
+      return [el("div", { class: "muted" }, t("logins.note")), form,
+        el("div", { class: "list" }, emptyOr(lib.logins.map((l) => el("div", { class: "row", dataset: { origin: l.origin, username: l.username } },
+          el("div", { class: "main" }, l.origin, el("div", { class: "sub" }, l.username)),
+          el("button", { dataset: { action: "forget-login" }, onclick: async () => { await askJson(bridge, "forgetLogin", l.origin, l.username); await openPanel("logins"); } }, t("logins.forget")))), "logins"))];
+    }
+    if (panel === "clear") {
+      return [el("div", { class: "muted" }, t("clear.note")),
+        el("div", { class: "checks" }, ["history", "cookies", "cache", "permissions", "downloads"].map((k) =>
+          el("label", {}, el("input", { type: "checkbox", value: k, dataset: { kind: k } }), t("clear." + k)))),
+        el("div", {}, el("button", { id: "clear-go", dataset: { action: "clear" }, onclick: async () => {
+          const kinds = [...document.querySelectorAll("[data-kind]:checked")].map((c) => c.value);
+          say(await askJson(bridge, "clearData", JSON.stringify(kinds)), t("clear.done"));
+          await openPanel("clear", true);
+        } }, t("clear.go")))];
+    }
+    return [];
+  }
+
+  function historyRows() {
+    return emptyOr(lib.history.map((h) => el("div", { class: "row", dataset: { id: h.id, by: h.by } },
+      el("div", { class: "main" }, link(h.url, h.title), el("div", { class: "sub" }, h.url)),
+      h.by === "blu" ? el("span", { class: "badge", dataset: { badge: "blu" } }, t("history.by_blu")) : null,
+      el("span", { class: "muted" }, formatDate(h.visited, state)),
+      el("button", { dataset: { action: "remove-history" }, onclick: async () => { await askJson(bridge, "removeHistory", h.id); await openPanel("history"); } }, t("remove")))), "history");
+  }
+
+  function renderList() { const list = $("list"); if (list) { list.textContent = ""; list.append(...historyRows()); } }
+
+  function panelView() {
+    const nav = el("div", { class: "nav" },
+      el("div", { class: "pills" }, SECTIONS.map((s) => el("button", { dataset: { section: s }, "aria-pressed": String(panel === s),
+        onclick: () => openPanel(s) }, t("panel." + s)))),
+      el("button", { class: "close quiet", id: "panel-close", dataset: { action: "close-panel" }, onclick: () => { panel = null; render(); } },
+        icon("close"), t("panel.close")));
+    const body = section();
+    const wrapped = panel === "history" || panel === "permissions" || panel === "logins" ? body
+      : [el("div", { class: "list" }, body)];
+    return el("div", { class: "panel", id: "panel", dataset: { section: panel } }, nav,
+      el("div", { class: "status" + (messageIsError ? " err" : ""), id: "message", role: "status" }, message),
+      ...(panel === "clear" ? body : wrapped));
+  }
+
+  function renderCover() {
+    const cover = $("cover");
+    const kind = coverKind();
+    cover.hidden = kind === null;
+    cover.textContent = "";
+    const tab = activeTab();
+    if (kind === "panel") cover.append(panelView());
+    else if (kind === "blocked") cover.append(blockedCard(tab));
+    else if (kind === "failed") cover.append(failedCard(tab));
+    else if (kind === "start") cover.append(startCard());
+    document.body.dataset.cover = kind || "";
+  }
+
+  function render() {
+    document.documentElement.lang = state.language;
+    document.title = t("title");
+    renderTabs();
+    renderToolbar();
+    renderNotices();
+    renderCover();
+    reportHeight();
+  }
+
+  const refreshAfter = () => {};
+
+  // --- wiring ---------------------------------------------------------------------------------
+  $("back").onclick = () => bridge.back(refreshAfter);
+  $("forward").onclick = () => bridge.forward(refreshAfter);
+  $("reload").onclick = () => (activeTab() && activeTab().loading ? bridge.stop(refreshAfter) : bridge.reload(refreshAfter));
+  $("home").onclick = () => { panel = null; bridge.home(refreshAfter); };
+  $("address").addEventListener("keydown", async (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    panel = null;
+    const result = await askJson(bridge, "open", $("address").value);
+    say(result);
+    $("address").blur();
+    render();
+  });
+  $("address").addEventListener("focus", () => $("address").select());
+  $("go").onclick = async () => {
+    if (!$("address").value.trim()) return;
+    panel = null;
+    say(await askJson(bridge, "open", $("address").value));
+    render();
+  };
+  $("bookmark").onclick = async () => {
+    const tab = activeTab();
+    if (!tab) return;
+    if (state.bookmark) await askJson(bridge, "removeBookmark", state.bookmark);
+    else await askJson(bridge, "addBookmark", tab.url, tab.title || tab.url);
+  };
+  $("library").onclick = () => (panel ? ((panel = null), render()) : openPanel("bookmarks"));
+  $("private").onclick = async () => { panel = null; await askJson(bridge, state.private ? "closePrivate" : "openPrivate"); };
+  $("takeover").onclick = () => bridge.takeOver(refreshAfter);
+  $("join-blu").onclick = () => { const tab = activeTab(); if (tab) bridge.joinMeeting(tab.url); };
+  $("prompt-allow").onclick = () => bridge.answerPermission($("prompt").dataset.id, true, $("prompt-remember").checked, () => { $("prompt-remember").checked = false; });
+  $("prompt-block").onclick = () => bridge.answerPermission($("prompt").dataset.id, false, $("prompt-remember").checked, () => { $("prompt-remember").checked = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panel) { panel = null; render(); } });
+  $("address").before(icon("search"));
+  new ResizeObserver(reportHeight).observe($("chrome"));
+  window.addEventListener("resize", reportHeight);
+
+  connectBridge("browser", async (s) => {
+    state = s;
+    if (bridge) {
+      if (coverKind() === "start") lib = { ...lib, bookmarks: (await askJson(bridge, "library")).bookmarks };
+      render();
+    }
+  }).then(async (b) => {
+    bridge = b;
+    lib = await askJson(bridge, "library");
+    render();
+    document.body.dataset.ready = "1";
+  });
+</script>
+</body>
+</html>

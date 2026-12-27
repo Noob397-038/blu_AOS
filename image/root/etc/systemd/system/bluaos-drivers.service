@@ -1,0 +1,26 @@
+# The drivers this PC's hardware needs beyond Linux's own (bluaos/drivers.py, the image's driver set in
+# /usr/lib/bluaos/drivers): chosen at every start, on the installer pendrive and on the installed machine.
+# It runs once the system has found its devices, never before: the disk's volumes are waiting for those
+# devices, and must not wait for this. What it chose is kept in /etc/modprobe.d/bluaos-drivers.conf, which
+# the system reads from the very start of the next one (the installer writes it onto a new disk). On a PC
+# with none of the set's makers' devices it does not even start (/usr/lib/bluaos/drivers-needed).
+# It never stops the machine from starting: with nothing chosen, Linux's own drivers take everything.
+
+[Unit]
+Description=Blu AOS drivers for this PC
+After=systemd-udev-trigger.service
+Before=bluaos.service bluaos-installer.service
+ConditionPathExists=/usr/lib/bluaos/drivers/set.json
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/bluaos
+ExecCondition=/usr/lib/bluaos/drivers-needed
+ExecStart=/usr/bin/python3 -S -m bluaos.drivers boot
+TimeoutStartSec=90
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

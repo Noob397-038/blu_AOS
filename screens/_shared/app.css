@@ -1,0 +1,295 @@
+/* Shared by the system app screens: the type, the spacing, and every control they have in common,
+   so a button, a card or an empty list is the same thing in every app. The look is the design package's
+   (~/bluaos-design/Blu_AOS_Implementation: src/styles.css, design/tokens.json): navy panels edged in a blue
+   hairline, one electric-blue accent, controls that light up blue under the pointer.
+   Colours come only from the shell's --blu-* variables (bluaos/theme.py); the shades between them
+   are mixed here. The typeface is the shell's own (bluaos/fonts.py). */
+
+@font-face { font-family: "Inter"; font-weight: 400; font-display: block;
+  src: url("../../bluaos/data/fonts/Inter-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: block;
+  src: url("../../bluaos/data/fonts/Inter-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: block;
+  src: url("../../bluaos/data/fonts/Inter-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: block;
+  src: url("../../bluaos/data/fonts/Inter-Bold.ttf") format("truetype"); }
+/* Bangla is drawn in the bundled Noto Sans Bengali, on a machine with a Bangla font of its own or without. */
+@font-face { font-family: "Noto Sans Bengali"; font-weight: 400; font-display: block;
+  src: url("../../bluaos/data/fonts/NotoSansBengali-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Noto Sans Bengali"; font-weight: 500; font-display: block;
+  src: url("../../bluaos/data/fonts/NotoSansBengali-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Noto Sans Bengali"; font-weight: 600; font-display: block;
+  src: url("../../bluaos/data/fonts/NotoSansBengali-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Noto Sans Bengali"; font-weight: 700; font-display: block;
+  src: url("../../bluaos/data/fonts/NotoSansBengali-Bold.ttf") format("truetype"); }
+/* The figures read as figures (the design's technical numbers): IBM Plex Mono. */
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: block;
+  src: url("../../bluaos/data/fonts/IBMPlexMono-Regular.ttf") format("truetype"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: block;
+  src: url("../../bluaos/data/fonts/IBMPlexMono-Medium.ttf") format("truetype"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: block;
+  src: url("../../bluaos/data/fonts/IBMPlexMono-SemiBold.ttf") format("truetype"); }
+
+:root {
+  color-scheme: dark;
+  --font: "Inter", "Noto Sans Bengali", system-ui, "Noto Sans", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+  --text-2: var(--blu-text-2);                                        /* secondary text */
+  --text-3: var(--blu-text-3);                                        /* labels, placeholders */
+  --line: var(--blu-hairline);
+  --line-2: var(--blu-line-strong);
+  --raised: var(--blu-surface);
+  --hover: color-mix(in srgb, var(--blu-accent) 10%, transparent);
+  --press: color-mix(in srgb, var(--blu-accent) 18%, transparent);
+  --accent-deep: color-mix(in srgb, var(--blu-accent) 56%, #000);      /* a filled control: the design's #0A63B4 */
+  --accent-wash: color-mix(in srgb, var(--blu-accent) 22%, var(--blu-panel));   /* a chosen one */
+  --danger-soft: color-mix(in srgb, var(--blu-danger) 12%, transparent);
+  --danger-line: color-mix(in srgb, var(--blu-danger) 46%, transparent);
+  --ring: var(--blu-accent);
+  --panel-wash: linear-gradient(140deg, color-mix(in srgb, var(--blu-panel) 92%, transparent), color-mix(in srgb, var(--blu-background) 88%, var(--blu-panel)));
+  --radius: 12px;
+  --radius-s: 8px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --fast: 120ms;
+  --slow: 220ms;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--blu-background); color: var(--blu-text);
+  font: 400 13px/1.45 var(--font); letter-spacing: 0; -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility; }
+::selection { background: color-mix(in srgb, var(--blu-accent) 40%, transparent); }
+/* Someone who asked for less movement gets none of it (Settings > Appearance, and the machine's own say). */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+:root.still *, :root.still *::before, :root.still *::after { animation: none !important; transition: none !important; }
+
+/* --- the drawn icons (bluaos/data/icons), a switch, a slider ---------------------------------- */
+.art { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #0F3A5E;
+  border: 1px solid #1F5A86; color: var(--blu-accent-soft); transition: opacity var(--slow) var(--ease), filter var(--slow) var(--ease); }
+.art > svg { width: 48%; height: 48%; display: block; }
+.art.off { opacity: .42; filter: saturate(.35); }
+
+/* A switch is lit in the colour of the thing it switches (--tone), never in Blu's. */
+.switch { --tone: var(--blu-text); position: relative; flex: none; width: 44px; height: 26px; padding: 0; border-radius: 13px;
+  border: 1px solid var(--line-2); background: var(--press); cursor: pointer;
+  transition: background var(--slow) var(--ease), border-color var(--slow) var(--ease), opacity var(--fast) var(--ease); }
+.switch::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--text-2); transition: transform var(--slow) var(--ease), background var(--slow) var(--ease), width var(--fast) var(--ease); }
+.switch:hover:not([disabled]) { border-color: var(--ring); background: var(--press); }
+.switch:active:not([disabled]) { transform: none; }
+.switch:active:not([disabled])::after { width: 22px; }
+.switch[aria-checked="true"] { background: color-mix(in srgb, var(--blu-accent) 46%, var(--blu-panel));
+  border-color: var(--blu-accent); }
+.switch[aria-checked="true"]::after { transform: translateX(18px); background: var(--blu-text); }
+.switch[aria-checked="true"]:active:not([disabled])::after { transform: translateX(14px); }
+.switch[aria-checked="true"]:hover:not([disabled]) { background: color-mix(in srgb, var(--blu-accent) 56%, var(--blu-panel)); }
+[dir="rtl"] .switch[aria-checked="true"]::after { transform: translateX(-18px); }
+
+input[type=range] { --tone: var(--blu-text); --at: 50%; appearance: none; -webkit-appearance: none; flex: 1; min-width: 120px; height: 22px;
+  margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+  background: linear-gradient(to right, var(--blu-accent) var(--at), color-mix(in srgb, var(--blu-accent) 14%, var(--blu-panel)) var(--at)); transition: filter var(--fast) var(--ease); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%;
+  background: var(--blu-text); border: 2px solid var(--blu-panel); transition: transform var(--fast) var(--ease); }
+input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.15); }
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.28); }
+input[type=range]:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 6px; }
+input[type=range][disabled] { opacity: .45; cursor: default; }
+
+/* --- type ----------------------------------------------------------------------------------- */
+h1 { font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+h2 { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; margin: 0; }
+h3 { font-size: 13px; line-height: 18px; font-weight: 600; margin: 0; }
+p { margin: 0; }
+.muted, .detail, .hint { color: var(--text-2); }
+.detail, .hint { font-size: 12px; line-height: 17px; }
+.danger { color: var(--blu-danger); }
+.eyebrow { font: 500 10.5px/16px var(--font); letter-spacing: 1.2px; text-transform: uppercase; color: #72A6C9; }
+html[lang="bn"] .eyebrow { letter-spacing: 0; text-transform: none; font-size: 11.5px; }   /* spaced, Bangla falls apart */
+.num { font-variant-numeric: tabular-nums; }        /* the design writes figures in Inter, evenly spaced */
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* --- icons: the shell's set, drawn as outlines (screens/_shared/app.js: icon()) ----------------- */
+.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+.icon.filled { fill: currentColor; }
+
+/* --- the page ------------------------------------------------------------------------------------ */
+.page { display: flex; flex-direction: column; height: 100%; padding: 22px 24px 20px; gap: 16px;
+  animation: arrive var(--slow) var(--ease) both; }
+/* A page's heading, as the design has it: the app's icon in a lit disc, its name, and what it is. */
+.page-heading { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.page-heading .disc { width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--blu-accent) 34%, var(--blu-panel)); color: var(--blu-accent-soft); }
+.page-heading .disc .icon { width: 19px; height: 19px; }
+.page-heading .subtitle { font-size: 11.5px; color: var(--text-2); margin-top: 3px; }
+@keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
+.head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-height: 36px; }
+.head h1 { margin-inline-end: auto; }
+.head label { font-size: 13px; }
+
+/* --- buttons --------------------------------------------------------------------------------------- */
+button { font: 500 12.5px/1 var(--font); letter-spacing: 0; color: var(--blu-text);
+  background: color-mix(in srgb, var(--blu-accent) 12%, var(--blu-panel));
+  border: 1px solid color-mix(in srgb, var(--blu-accent) 38%, var(--blu-hairline)); border-radius: 7px; height: 34px; padding: 0 13px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; cursor: pointer;
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease),
+    transform var(--fast) var(--ease), opacity var(--fast) var(--ease); }
+button:hover:not([disabled]) { background: color-mix(in srgb, var(--blu-accent) 24%, var(--blu-panel)); border-color: var(--blu-accent); }
+button:active:not([disabled]) { transform: scale(.97); background: color-mix(in srgb, var(--blu-accent) 30%, var(--blu-panel)); }
+button:focus { outline: none; }
+button:focus-visible, select:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+button[disabled] { opacity: .38; cursor: default; }
+button[aria-pressed="true"] { background: var(--accent-deep); border-color: var(--blu-accent); color: #fff; font-weight: 600; }
+button.primary { background: var(--accent-deep); color: #fff; border-color: var(--blu-accent); font-weight: 600; }
+button.primary:hover:not([disabled]) { background: color-mix(in srgb, var(--blu-accent) 74%, #000); border-color: var(--blu-accent-soft); }
+button.primary:active:not([disabled]) { background: color-mix(in srgb, var(--blu-accent) 48%, #000); }
+button.quiet { background: transparent; border-color: transparent; color: var(--text-2); }
+button.quiet:hover:not([disabled]) { background: var(--hover); border-color: transparent; color: var(--blu-text); }
+button.danger, button.destructive { background: color-mix(in srgb, var(--blu-danger) 16%, var(--blu-panel)); border-color: var(--danger-line);
+  color: color-mix(in srgb, var(--blu-danger) 60%, #fff); }
+button.square { width: 34px; padding: 0; }
+/* What a button undoes or takes away says so as the pointer reaches it. */
+button:is([data-action^="remove"], [data-action="revoke"], [data-action="stop"], [data-action="forget-login"],
+  [data-action="clear"], [data-action="block"], [data-revoke]):hover:not([disabled]) {
+  color: var(--blu-danger); border-color: var(--danger-line); background: var(--danger-soft); }
+
+/* A set of choices where one is on: Files' scope, Control Panel's tabs, the Browser's panel. */
+/* As the design's filter chips: each its own rounded chip, the chosen one filled. */
+.seg, .pills { display: inline-flex; gap: 7px; padding: 0; background: transparent; border: 0; }
+.pills { display: flex; flex-wrap: wrap; align-self: flex-start; max-width: 100%; }
+:is(.seg, .pills) button { height: 28px; padding: 0 12px; border-radius: 20px; font-size: 11.5px; color: var(--text-2);
+  background: color-mix(in srgb, var(--blu-accent) 10%, var(--blu-panel)); border-color: color-mix(in srgb, var(--blu-accent) 34%, var(--blu-hairline)); }
+:is(.seg, .pills) button:hover:not([disabled]) { color: var(--blu-text); }
+:is(.seg, .pills) button[aria-pressed="true"] { background: var(--accent-deep); border-color: var(--blu-accent); color: #fff; }
+
+/* --- fields ------------------------------------------------------------------------------------------ */
+input[type=text], input[type=password], input[type=search], select { font: 400 13px/20px var(--font); color: var(--blu-text);
+  background: var(--blu-input); border: 1px solid color-mix(in srgb, var(--blu-accent) 26%, var(--blu-hairline)); border-radius: 7px; height: 36px; padding: 0 12px;
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), background var(--fast) var(--ease); }
+input::placeholder { color: var(--text-3); }
+:is(input[type=text], input[type=password], input[type=search], select):hover { border-color: var(--line-2); }
+:is(input[type=text], input[type=password], input[type=search]):focus { outline: none; border-color: var(--blu-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blu-accent) 18%, transparent); }
+input[type=search]::-webkit-search-cancel-button { display: none; }
+select { appearance: none; cursor: pointer; padding-inline-end: 32px; max-width: 100%; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2365C5FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: calc(100% - 11px) 50%; background-size: 14px 14px; background-repeat: no-repeat; }   /* Lucide's chevron-down */
+input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--blu-accent); cursor: pointer; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+
+/* --- surfaces: one look for every card, list and table ----------------------------------------------------- */
+.card, .scroll, .list, .items, .results { background: var(--panel-wash); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--blu-accent-soft) 6%, transparent); }
+.card { padding: 16px; }
+.card > h2 { margin-bottom: 14px; }
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+.list, .items { overflow: hidden; }
+
+/* A list of rows: one thing a line, what it is on the left, what can be done on the right. */
+:is(.list, .items, .rows) > :is(.agent, .opt, .row, .item, .dept-head) { display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); transition: background var(--fast) var(--ease); }
+:is(.list, .items, .rows) > :is(.agent, .opt, .row, .item):hover { background: var(--hover); }
+:is(.list, .items, .rows) > :last-child { border-bottom: 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+th, td { text-align: start; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--blu-accent) 12%, var(--blu-panel)); height: 38px; padding-block: 0;
+  font: 500 11.5px/16px var(--font); letter-spacing: 0; color: var(--blu-accent-soft); white-space: nowrap; }
+th.sort { cursor: pointer; user-select: none; transition: color var(--fast) var(--ease); }
+th.sort:hover, th.sort[aria-sort] { color: var(--blu-text); }
+th .icon { width: 12px; height: 12px; margin-inline-start: 4px; vertical-align: -2px; }
+tbody tr { transition: background var(--fast) var(--ease); }
+tbody tr:hover { background: color-mix(in srgb, var(--blu-accent) 12%, transparent); }
+tbody tr[aria-selected="true"], tbody tr.selected { background: color-mix(in srgb, var(--blu-accent) 22%, transparent); }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.num { color: var(--text-2); }
+td.actions { white-space: nowrap; text-align: end; }
+td.actions button { height: 30px; padding: 0 11px; margin-inline-start: 4px; }
+/* Several actions a row is a lot of words in a narrow window: there, the icons carry it. */
+@media (max-width: 1040px) { td.actions button:has(.words) { width: 30px; padding: 0; } td.actions .words { display: none; } }
+tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--blu-danger); }
+
+dl { display: grid; grid-template-columns: minmax(140px, max-content) 1fr; gap: 12px 28px; margin: 0; }
+dt { color: var(--text-2); }
+dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bar { height: 6px; border-radius: 50px; background: color-mix(in srgb, var(--blu-accent) 14%, var(--blu-panel)); overflow: hidden; margin-top: 8px; max-width: 360px; }
+.bar > div { height: 100%; border-radius: 50px; background: linear-gradient(90deg, var(--accent-deep), var(--blu-accent-soft)); transition: width var(--slow) var(--ease); }
+
+/* --- small things that say something ------------------------------------------------------------------------ */
+.badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 7px;
+  font: 500 11px/1 var(--font); letter-spacing: 0; white-space: nowrap; color: var(--blu-accent-soft);
+  background: color-mix(in srgb, var(--blu-accent) 14%, var(--blu-panel)); border: 1px solid color-mix(in srgb, var(--blu-accent) 36%, var(--blu-hairline)); }
+.badge .icon { width: 12px; height: 12px; stroke-width: 2; }
+.badge.danger { color: var(--blu-danger); background: var(--danger-soft); border-color: var(--danger-line); }
+.badge.good { color: var(--blu-success); background: color-mix(in srgb, var(--blu-success) 12%, var(--blu-panel));
+  border-color: color-mix(in srgb, var(--blu-success) 40%, transparent); }
+.badge.warn { color: var(--blu-warning); background: color-mix(in srgb, var(--blu-warning) 12%, var(--blu-panel));
+  border-color: color-mix(in srgb, var(--blu-warning) 40%, transparent); }
+
+/* The line under the heading that says how the last thing went. Nothing to say: it takes no room. */
+.status { font-size: 13px; line-height: 18px; color: var(--text-2); }
+.status:empty { display: none; }
+.status:not(:empty) { align-self: flex-start; max-width: 100%; padding: 8px 12px; border-radius: var(--radius-s);
+  background: var(--hover); border: 1px solid var(--line); animation: arrive var(--slow) var(--ease) both; }
+.status.err { color: var(--blu-danger); background: var(--danger-soft); border-color: var(--danger-line); }
+
+/* "Needs attention": a count that is only there when it is not zero. */
+.attention { display: none; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px;
+  font: 600 12px/1 var(--font); color: var(--blu-danger); background: var(--danger-soft); border: 1px solid var(--danger-line); }
+.attention.on { display: inline-flex; animation: arrive var(--slow) var(--ease) both; }
+
+.banner { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: var(--radius);
+  background: var(--danger-soft); border: 1px solid var(--danger-line); }
+.banner > .icon { width: 20px; height: 20px; margin-top: 1px; color: var(--blu-danger); }
+.banner h2 { margin: 0 0 2px; }
+.note { padding: 10px 14px; border-radius: var(--radius-s); background: var(--hover); border: 1px solid var(--line); }
+
+/* Nothing here: said on purpose, with a picture, in the middle of where the things would be. */
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  min-height: 190px; padding: 36px 24px; text-align: center; color: var(--text-2); font-size: 13.5px; }
+.empty-icon { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--blu-accent-soft);
+  background: color-mix(in srgb, var(--blu-accent) 22%, var(--blu-panel)); border: 1px solid color-mix(in srgb, var(--blu-accent) 40%, transparent); }
+.empty-icon .icon { width: 22px; height: 22px; }
+.empty-text { max-width: 320px; }
+
+/* --- a question over the app ----------------------------------------------------------------------------------- */
+.scrim { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--blu-background) 70%, transparent); backdrop-filter: blur(5px);
+  opacity: 0; visibility: hidden; transition: opacity var(--slow) var(--ease), visibility 0s linear var(--slow); }
+.scrim.on { opacity: 1; visibility: visible; transition-delay: 0s; }
+.dialog { width: 440px; max-width: calc(100vw - 40px); display: flex; flex-direction: column; gap: 16px; padding: 22px;
+  background: color-mix(in srgb, var(--blu-accent) 8%, var(--blu-panel)); border: 1px solid color-mix(in srgb, var(--blu-accent) 50%, transparent); border-radius: 16px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / .45); transform: translateY(10px) scale(.98); transition: transform var(--slow) var(--ease); }
+.scrim.on .dialog { transform: none; }
+.dialog h2 { font-size: 17px; line-height: 24px; }
+.dialog .row:last-child { justify-content: flex-end; margin-top: 4px; }
+
+/* --- a narrow window: tighten, and let actions wrap ---------------------------------------------------------------- */
+@media (max-width: 760px) {
+  .page { padding: 20px 18px 18px; gap: 16px; }
+  th, td { padding: 9px 10px; }
+  td.name { min-width: 130px; }
+  td.actions { white-space: normal; }
+  td.actions button { margin: 2px 0 2px 4px; }
+  dl { grid-template-columns: 1fr; gap: 2px 0; }
+  dd { margin-bottom: 10px; }
+}
+
+/* Blu's accounts (screens/_shared/accounts.js): Settings › Accounts and the setup wizard's step. */
+.acc-row { display: flex; gap: 8px; align-items: center; max-width: 460px; }
+.acc-row input { flex: 1; min-width: 0; }
+.acc-fields { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); gap: 10px 14px; align-items: center;
+  max-width: 640px; }
+.acc-fields label { font-size: 13px; color: var(--text-2); }
+.acc-actions { display: flex; gap: 8px; }
+#acc-list { display: flex; flex-direction: column; gap: 12px; }
+/* Each account's title above its hint, in the setup wizard as in Settings (whose own .option styles do it there). */
+form[data-account] .option { display: flex; align-items: center; gap: 14px; }
+form[data-account] .option > div { flex: 1; min-width: 0; }
+form[data-account] .option b { display: block; font-weight: 500; }
+form[data-account] .option span { display: block; font-size: 12.5px; line-height: 18px; color: var(--text-2); }

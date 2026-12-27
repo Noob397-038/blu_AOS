@@ -1,0 +1,7 @@
+# Blu AOS: the parts of the disk the read-only system attaches (layout: bluaos/installer/layout.py), on its
+# own disk only: /dev/disk/bluaos/ is made by 61-bluaos-own-disk.rules (another Blu AOS disk plugged in is not ours).
+# The system itself, /etc and /var are put in place by the start-up system (the bluaos dracut module).
+/dev/disk/bluaos/data     /home/blu               ext4   nosuid,nodev,noexec,nofail,x-systemd.device-timeout=30s      0 2
+/dev/disk/bluaos/models   /var/lib/bluaos/models  ext4   ro,nosuid,nodev,noexec,nofail,x-systemd.device-timeout=30s   0 0
+/dev/mapper/cryptswap      none                    swap   sw,nofail                                                     0 0
+tmpfs                      /tmp                    tmpfs  nosuid,nodev,mode=1777                                        0 0

@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Setup</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* In the design's language (it has no setup of its own): the dashboard's glow behind it, Blu AOS's mark and
+       name over it, the steps in a panel at the left as the rail's items, and each step on one of its panels. */
+    html, body { background: radial-gradient(circle at 50% 38%, #06304C 0, #041725 45%, var(--blu-background) 100%) fixed; }
+    .page { max-width: 1180px; margin: 0 auto; padding-top: 30px; }
+    .brand { display: flex; align-items: center; gap: 14px; margin-inline-end: auto; }
+    .brand .mark { display: grid; grid-template-columns: 16px 16px; gap: 5px; }
+    .brand .mark i { width: 16px; height: 16px; border-radius: 4px; background: linear-gradient(135deg, #38BAFF, #126BFF); }
+    .brand .word { font-size: 26px; line-height: 30px; font-weight: 600; letter-spacing: -1px; }
+    .brand .word b { color: var(--blu-accent); font-weight: 600; }
+    .brand h1 { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); letter-spacing: 0; }
+    #progress { padding: 4px 10px; border: 1px solid #1B4664; border-radius: 7px; background: #0B2841; color: var(--blu-accent-soft);
+      font-size: 11.5px; }
+    .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px 1fr; gap: 16px; }
+    .rail { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 16px 12px; counter-reset: step; align-self: stretch;
+      border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-wash, var(--blu-panel)); }
+    .rail li { list-style: none; counter-increment: step; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px;
+      border-radius: 7px; border: 1px solid transparent; color: #B2C9DC; font-size: 13px;
+      transition: background var(--slow) var(--ease), color var(--slow) var(--ease), border-color var(--slow) var(--ease); }
+    html[lang="bn"] .rail li::before { content: counter(step, bengali); }
+    .head { flex-wrap: nowrap; }
+    .step input[type=text], .step input[type=password], .step select { max-width: 560px; }
+    .rail li::before { content: counter(step); width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center;
+      font: 600 11px/1 var(--font); border: 1px solid var(--line-2); color: var(--text-3); }
+    .rail li.done { color: var(--text-2); }
+    .rail li.done::before { display: none; }
+    .rail li .tick { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center;
+      background: #082C2B; border: 1px solid #145F5A; color: var(--blu-success); }
+    .rail li .tick .icon { width: 12px; height: 12px; stroke-width: 2.4; }
+    .rail li.current { color: #fff; border-color: #1E6FB0; background: linear-gradient(90deg, #0B3B66, #0A2C4E); font-weight: 500;
+      box-shadow: inset 3px 0 0 var(--blu-accent); }
+    .rail li.current::before { border-color: var(--blu-accent-soft); color: var(--blu-accent-soft); }
+    .main { display: flex; flex-direction: column; min-height: 0; gap: 16px; }
+    .step { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 24px 26px;
+      background: var(--panel-wash, var(--blu-panel)); border: 1px solid var(--line); border-radius: var(--radius); }
+    .step > * { max-width: 720px; }
+    .step > .page-heading { margin-bottom: 4px; }
+    .step h2 { font-size: 18px; line-height: 24px; letter-spacing: -.01em; }
+    .step > p { color: var(--text-2); font-size: 13.5px; line-height: 21px; }
+    .list { background: var(--blu-background); }
+    .opt.chosen { background: #0A2F53; box-shadow: inset 3px 0 0 var(--blu-accent); }
+    .opt .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .opt.disabled .what { color: var(--text-3); }
+    .opt button { height: 30px; padding: 0 11px; flex: none; }
+    .nav { display: flex; justify-content: space-between; gap: 12px; }
+    .nav button { height: 40px; min-width: 110px; font-size: 14px; }
+    .help { padding: 12px 14px; border-radius: var(--radius-s); background: var(--danger-soft); border: 1px solid var(--danger-line); }
+    .help button { margin-top: 10px; }
+    .note, .hint.saved { display: flex; gap: 9px; align-items: flex-start; }
+    .note > .icon, .hint.saved > .icon { margin-top: 3px; }
+    .logo { max-width: 120px; max-height: 120px; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 8px; background: var(--blu-background); }
+    input[type=file] { font: inherit; color: var(--text-2); }
+    input[type=file]::file-selector-button { font: 500 13px/1 var(--font); color: var(--blu-text); background: var(--raised);
+      border: 1px solid var(--line); border-radius: var(--radius-s); height: 34px; padding: 0 14px; margin-inline-end: 12px; cursor: pointer; }
+    label.row { cursor: pointer; }
+    input[type=radio] { width: 16px; height: 16px; margin: 0; accent-color: var(--blu-text); }
+    .tour { padding: 26px; border-radius: var(--radius); background: var(--blu-background); border: 1px solid var(--line);
+      display: flex; flex-direction: column; gap: 8px; animation: arrive var(--slow) var(--ease) both; }
+    .tour h3 { font-size: 17px; line-height: 24px; }
+    .tour > div { color: var(--text-2); }
+    .dots { display: flex; gap: 6px; margin-top: 14px; }
+    .dot { width: 18px; height: 4px; border-radius: 2px; background: var(--press); transition: background var(--slow) var(--ease), width var(--slow) var(--ease); }
+    .dot.on { background: var(--blu-accent); width: 28px; }
+    input[type=text], input[type=password], select { width: 100%; max-width: 420px; }
+    .opt input[type=password] { max-width: 200px; }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .rail { display: none; } }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span>
+      <div><div class="word"><b>Blu</b> AOS</div><h1 id="title"></h1></div></div>
+    <span id="progress"></span>
+  </div>
+  <div class="layout">
+    <ol class="rail" id="rail"></ol>
+    <div class="main">
+      <div class="status" id="status" role="status"></div>
+      <div class="step" id="step"></div>
+      <div class="nav">
+        <button id="back" data-action="back"></button>
+        <button id="next" class="primary" data-action="next"></button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="../_shared/app.js"></script>
+<script src="../_shared/accounts.js"></script>
+<script>
+  let bridge, state = { strings: {}, language: "en", timezone: "UTC", languages: [] };
+  let snap = null, zones = null, acc = null;
+  let draft = { companyName: null, logo: "", ownerName: "", advanced: false, tour: 0, advancedChoice: null, lastError: null, tourSeen: false };
+  const t = (key) => state.strings[key] ?? key;
+  const known = (key, fallback) => state.strings[key] ?? fallback;
+  const errorText = (code) => known("error." + code, t("error.failed"));
+  const TOUR_CARDS = 4;
+  const ticked = (text) => [icon("check"), text];     // "done", with its tick
+
+  function say(result) {
+    const ok = result.ok !== false;
+    $("status").textContent = ok ? "" : errorText(result.error);
+    $("status").className = "status" + (ok ? "" : " err");
+  }
+
+  // Run a bridge call, show its failure, and re-read the snapshot. Returns the parsed result.
+  async function act(method, ...args) {
+    const typed = {};   // a refused attempt must not wipe what was typed
+    document.querySelectorAll("#step input[type=text], #step input[type=password]").forEach((i) => { typed[i.id] = i.value; });
+    const result = await askJson(bridge, method, ...args);
+    draft.lastError = result.ok === false ? result.error : null;
+    say(result);
+    await refresh();
+    for (const [id, value] of Object.entries(typed)) {
+      const input = document.getElementById(id);
+      if (input && !input.value) input.value = value;
+    }
+    return result;
+  }
+
+  // Joining a real network takes the machine a while: wait for it, then say how it went.
+  async function join(id, password) {
+    const result = await act("joinNetwork", id, password);
+    if (!result.pending) return;
+    while (snap.current === "network" && stepData("network").joining) {
+      await new Promise((done) => setTimeout(done, 700));
+      await refresh(true);
+    }
+    const failed = stepData("network")?.error;
+    if (failed) say({ ok: false, error: failed });
+  }
+
+  const stepData = (id) => snap.data[id];
+  const stepDone = (id) => snap.steps.find((s) => s.id === id).done;
+  const field = (id, label, input, hint) => el("div", { class: "field" },
+    el("label", { for: id }, label), input, hint ? el("div", { class: "hint" }, hint) : null);
+  const mb = (n) => formatBytes(n, state);
+
+  // --- the steps -------------------------------------------------------------
+
+  const renderers = {
+    language() {
+      const select = el("select", { id: "language" }, state.languages.map((l) => el("option", { value: l.id }, l.name)));
+      select.value = state.language;
+      const tz = el("select", { id: "timezone" }, (zones ?? []).map((z) => el("option", { value: z.id }, z.label)));
+      tz.value = state.timezone;
+      select.onchange = () => act("setRegion", select.value, tz.value);   // the wizard speaks it at once
+      return [el("p", {}, t("language.body")), field("language", t("language.language"), select),
+        field("timezone", t("language.timezone"), tz)];
+    },
+
+    network() {
+      const d = stepData("network");
+      const rows = d.networks.map((n) => {
+        const pass = n.secured ? el("input", { type: "password", id: "pw-" + n.id, placeholder: t("network.password"), autocomplete: "off" }) : null;
+        return el("div", { class: "opt", dataset: { network: n.id } },
+          el("div", { class: "what" }, el("strong", {}, n.name), el("span", { class: "hint" }, t(n.secured ? "network.secured" : "network.open"))),
+          el("div", { class: "row" }, pass,
+            el("button", { dataset: { action: "join" }, ...(d.joining ? { disabled: "" } : {}),
+              onclick: () => join(n.id, pass ? pass.value : "") }, t("network.join"))));
+      });
+      return [el("p", {}, t("network.body")),
+        d.joining ? el("div", { class: "note", id: "network-joining" }, t("network.joining")) : null,
+        d.online ? el("div", { class: "note", id: "network-online" }, ticked(t("network.online"))) : null,
+        d.networks.length ? el("div", { class: "list" }, rows) : el("div", { class: "empty" }, t("network.none")),
+        d.outcome === "offline" ? el("div", { class: "note", id: "network-offline-note" }, t("network.offline_note"))
+          : (!d.online ? el("div", {}, el("button", { dataset: { action: "continue-offline" }, onclick: () => act("continueOffline") }, t("network.offline_continue"))) : null)];
+    },
+
+    activation() {
+      const d = stepData("activation");
+      const key = el("input", { type: "text", id: "key", placeholder: "XXXXX-XXXXX-XXXXX-XXXXX", autocomplete: "off", spellcheck: "false", maxlength: "23" });
+      const out = [el("p", {}, t("activation.body"))];
+      if (d.outcome === "activated") {
+        out.push(el("div", { class: "note", id: "activated" }, ticked(`${t("activation.activated")} · ${t("activation.plan")}: ${d.plan}`)));
+        return out;
+      }
+      out.push(field("key", t("activation.key"), key, t("activation.format")),
+        el("div", { class: "row" },
+          el("button", { class: "primary", dataset: { action: "activate" }, onclick: () => act("activate", key.value) }, t("activation.activate")),
+          el("button", { dataset: { action: "activate-later" }, onclick: () => act("skipActivation") }, t("activation.later"))));
+      const failure = draft.lastError && snap.current === "activation" ? draft.lastError : null;
+      if (failure) {
+        const help = known("activation.help." + failure, null);
+        if (help) out.push(el("div", { class: "help", id: "activation-help" }, el("strong", {}, t("activation.help") + ": "), help,
+          failure === "offline" ? el("div", {}, el("button", { dataset: { action: "go-network" }, onclick: goNetwork }, t("activation.go_network"))) : null));
+      }
+      if (d.outcome === "skipped") out.push(el("div", { class: "note", id: "activation-later-note" }, t("activation.later_note")));
+      return out;
+    },
+
+    company() {
+      const d = stepData("company");
+      if (draft.companyName === null) draft.companyName = d.name;
+      const name = el("input", { type: "text", id: "company-name", maxlength: "100", autocomplete: "off", value: draft.companyName });
+      name.oninput = () => { draft.companyName = name.value; };
+      const file = el("input", { type: "file", id: "logo-file", accept: "image/png,image/jpeg" });
+      file.onchange = () => {
+        const f = file.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => { draft.logo = String(reader.result); renderStep(); };
+        reader.readAsDataURL(f);
+      };
+      return [el("p", {}, t("company.body")), field("company-name", t("company.name"), name),
+        field("logo-file", t("company.logo"), file, t("company.logo_hint")),
+        draft.logo ? el("img", { class: "logo", id: "logo-preview", src: draft.logo, alt: "" }) : null,
+        draft.logo ? el("div", {}, el("button", { dataset: { action: "remove-logo" }, onclick: () => { draft.logo = ""; renderStep(); } }, t("company.logo_remove"))) : null,
+        d.has_logo && !draft.logo ? el("div", { class: "hint saved", id: "logo-saved" }, ticked(t("company.saved"))) : null];
+    },
+
+    owner() {
+      const d = stepData("owner");
+      if (d.created) return [el("p", {}, t("owner.body")), el("div", { class: "note", id: "owner-created" }, ticked(`${t("owner.created")} ${d.name}`))];
+      const name = el("input", { type: "text", id: "owner-name", autocomplete: "off", value: draft.ownerName });
+      name.oninput = () => { draft.ownerName = name.value; };
+      const pass = el("input", { type: "password", id: "owner-pass", autocomplete: "new-password" });
+      const again = el("input", { type: "password", id: "owner-confirm", autocomplete: "new-password" });
+      const create = async () => {
+        const r = await act("createOwner", name.value, pass.value, again.value);
+        if (r.ok) draft.ownerName = "";
+      };
+      return [el("p", {}, t("owner.body")), field("owner-name", t("owner.name"), name),
+        field("owner-pass", t("owner.passphrase"), pass, t("owner.hint")),
+        field("owner-confirm", t("owner.confirm"), again),
+        el("div", {}, el("button", { class: "primary", dataset: { action: "create-owner" }, onclick: create }, t("owner.create")))];
+    },
+
+    voice() {
+      const d = stepData("voice");
+      if (d.outcome === "enrolled") return [el("p", {}, t("voice.body")), el("div", { class: "note", id: "voice-enrolled" }, ticked(t("voice.enrolled")))];
+      if (!d.microphone) {
+        return [el("p", {}, t("voice.body")), el("div", { class: "help", id: "no-microphone" }, t("voice.no_microphone")),
+          d.outcome === "no_microphone" ? el("div", { class: "note", id: "voice-skipped" }, t("voice.skipped_note"))
+            : el("div", {}, el("button", { dataset: { action: "skip-voice" }, onclick: () => act("skipVoice") }, t("voice.skip_no_microphone")))];
+      }
+      return [el("p", {}, t("voice.body")),
+        el("div", { class: "list" }, d.phrases.map((p, i) => el("div", { class: "opt" + (d.accepted.includes(i) ? " chosen" : ""), dataset: { phrase: String(i), accepted: String(d.accepted.includes(i)) } },
+          el("div", { class: "what" }, el("strong", {}, `“${p}”`)),
+          d.accepted.includes(i) ? mark(t("voice.accepted"), "good")
+            : el("button", { dataset: { action: "record" }, onclick: () => act("recordPhrase", i) }, t("voice.record"))))),
+        d.accepted.length ? el("div", {}, el("button", { dataset: { action: "restart-voice" }, onclick: () => act("restartVoice") }, t("voice.restart"))) : null];
+    },
+
+    model() {
+      const d = stepData("model");
+      const radio = (id, label, checked) => el("label", { class: "row" },
+        el("input", { type: "radio", name: "mode", id, ...(checked ? { checked: "" } : {}), onchange: () => { draft.advanced = id === "mode-advanced"; renderStep(); } }), label);
+      const out = [el("p", {}, t("model.body")),
+        radio("mode-default", t("model.default"), !draft.advanced), radio("mode-advanced", t("model.advanced"), draft.advanced)];
+      const presetsBox = el("div", { class: "list", id: "presets" }, d.presets.map((p) => {
+        const tooBig = d.memory_total !== null && p.memory_bytes > d.memory_total;
+        const isDefault = p.id === d.default;
+        return el("div", { class: "opt" + (tooBig ? " disabled" : "") + (d.chosen === p.id ? " chosen" : ""), dataset: { preset: p.id, tooBig: String(tooBig) } },
+          el("div", { class: "what" }, el("strong", {}, p.name + (isDefault ? ` · ${t("model.default")}` : "")),
+            el("span", { class: "hint" }, p.description),
+            el("span", { class: "hint" }, `${t("model.needs")} ${mb(p.memory_bytes)} ${t("model.memory")}, ${mb(p.disk_bytes)} ${t("model.disk")}`),
+            tooBig ? el("span", { class: "danger" }, t("model.too_big")) : null),
+          draft.advanced ? el("button", { dataset: { action: "choose-model" }, ...(tooBig ? { disabled: "" } : {}), onclick: () => act("chooseModel", p.id) }, d.chosen === p.id ? ticked(t("model.chosen")) : t("backup.choose")) : null);
+      }));
+      if (draft.advanced) out.push(d.memory_total !== null ? el("div", { class: "hint" }, `${t("model.this_machine")} ${mb(d.memory_total)} ${t("model.memory")}`) : null, presetsBox);
+      else out.push(el("div", {}, el("button", { dataset: { action: "use-default" }, onclick: () => act("chooseModel", "default") },
+        d.chosen === d.default ? ticked(t("model.chosen")) : t("backup.choose"))));
+      return out;
+    },
+
+    connections() {
+      const d = stepData("connections");
+      const online = stepData("network").online;
+      return [el("p", {}, t("connections.body")),
+        online ? null : el("div", { class: "note", id: "connections-offline" }, t("connections.needs_network")),
+        el("div", { class: "list" }, d.options.map((c) => el("div", { class: "opt", dataset: { connection: c.id, connected: String(c.connected) } },
+          el("strong", {}, c.name),
+          c.connected ? mark(t("connections.connected"), "good")
+            : el("button", { dataset: { action: "connect" }, ...(online ? {} : { disabled: "" }), onclick: () => act("connect", c.id) }, t("connections.connect")))))];
+    },
+
+    accounts() {
+      // Blu's accounts (screens/_shared/accounts.js), its vault set up here first when it is not yet; skippable.
+      if (acc === null) { loadAccounts(); return [el("p", {}, t("accounts.body"))]; }
+      const out = [el("p", {}, t("accounts.body"))];
+      const said = el("div", { class: "error", id: "acc-error" });
+      if (acc.vault === "none") out.push(el("div", { class: "note", id: "acc-later" }, t("accounts.later")));
+      else if (acc.vault === "locked") out.push(el("div", { class: "note" }, t("accounts.vault.locked")));
+      else if (acc.vault === "not-set-up") {
+        const one = el("input", { type: "password", id: "acc-pass", autocomplete: "new-password" });
+        const two = el("input", { type: "password", id: "acc-pass2", autocomplete: "new-password" });
+        out.push(el("p", {}, t("accounts.vault")), el("label", { for: "acc-pass" }, t("accounts.passphrase")), one,
+          el("label", { for: "acc-pass2" }, t("accounts.confirm")), two,
+          el("button", { class: "primary", dataset: { action: "set-up-vault" }, onclick: async () => {
+            const r = JSON.parse(await ask(bridge, "setUpVault", one.value, two.value));
+            one.value = ""; two.value = "";
+            said.textContent = r.ok ? "" : t("accounts.error." + r.error);
+            if (r.ok) loadAccounts();
+          } }, t("accounts.set_up")), said);
+      } else {
+        const name = el("input", { type: "text", id: "acc-admin-name", value: acc.admin_name, autocomplete: "off" });
+        out.push(el("div", { class: "card" }, el("div", {}, el("b", {}, t("accounts.admin"))), el("div", { class: "hint" }, t("accounts.admin.hint")),
+          el("div", { class: "acc-row" }, name, el("button", { onclick: async () => {
+            const r = JSON.parse(await ask(bridge, "saveAccountsAdmin", name.value));
+            said.textContent = r.ok ? "" : t("accounts.error." + r.error);
+          } }, t("accounts.save"))), said),
+          el("div", { id: "acc-list" }, ...accountForms(acc, t, (...args) => ask(bridge, ...args), loadAccounts)));
+      }
+      return out;
+    },
+
+    backup() {
+      const d = stepData("backup");
+      return [el("p", {}, t("backup.body")),
+        el("div", { class: "list", id: "destinations" }, d.destinations.map((x) => el("div", { class: "opt" + (x.writable ? "" : " disabled") + (d.chosen === x.id ? " chosen" : ""),
+            dataset: { destination: x.id, writable: String(x.writable) } },
+          el("div", { class: "what" }, el("strong", {}, x.name),
+            el("span", { class: "hint" }, `${known("backup.kind." + x.kind, x.kind)}${x.free_bytes !== null ? " · " + mb(x.free_bytes) + " " + t("backup.free") : ""}`),
+            !x.writable ? el("span", { class: "danger" }, t("backup.read_only")) : null),
+          el("button", { dataset: { action: "choose-backup" }, ...(x.writable ? {} : { disabled: "" }), onclick: () => act("chooseBackup", x.id) },
+            d.chosen === x.id ? ticked(t("backup.chosen")) : t("backup.choose"))))),
+        d.warning === "same_device" ? el("div", { class: "note", id: "backup-warning" }, icon("warning"), t("backup.same_device")) : null];
+    },
+
+    tour() {
+      const n = draft.tour + 1;
+      return [el("div", { class: "tour", id: "tour-card", dataset: { card: String(n) } },
+          el("h3", {}, t(`tour.${n}.title`)), el("div", {}, t(`tour.${n}.body`)),
+          el("div", { class: "dots" }, Array.from({ length: TOUR_CARDS }, (_, i) => el("span", { class: "dot" + (i === draft.tour ? " on" : "") })))),
+        el("div", { class: "row" },
+          el("button", { dataset: { action: "tour-prev" }, ...(draft.tour === 0 ? { disabled: "" } : {}), onclick: () => { draft.tour--; renderStep(); } }, t("action.back")),
+          el("button", { dataset: { action: "tour-next" }, ...(draft.tour === TOUR_CARDS - 1 ? { disabled: "" } : {}), onclick: () => { draft.tour++; renderStep(); } }, t("action.next")))];
+    },
+  };
+
+  // --- moving between steps --------------------------------------------------
+
+  async function goNetwork() {
+    // Back up through the wizard to the network step (the service only goes one step at a time).
+    while (snap.current !== "network") { const r = await askJson(bridge, "back"); if (!r.ok) break; await refresh(); }
+  }
+
+  // What the main button does on each step: finish the step's own work if it is still pending.
+  async function commit() {
+    const step = snap.current;
+    if (step === "language") {
+      const r = await act("setRegion", $("language").value, $("timezone").value);
+      if (r.ok === false) return;
+    } else if (step === "company") {
+      const d = stepData("company");
+      const unchanged = stepDone("company") && draft.companyName === d.name && !draft.logo;
+      if (!unchanged) {
+        const r = await act("setCompany", draft.companyName ?? "", draft.logo);
+        if (r.ok === false) return;
+        draft.logo = "";
+      }
+    } else if (step === "connections") {
+      await act("confirm", "connections");
+    } else if (step === "accounts") {
+      await act("confirm", "accounts");          // what was saved is saved; nothing here must be done to go on
+    } else if (step === "tour") {
+      const r = await act("finish");
+      if (r.ok === false) { say(r); return; }
+      return;   // the shell takes over from here
+    }
+    const r = await askJson(bridge, "next");
+    say(r);
+    if (r.ok) { draft.lastError = null; await refresh(); }
+  }
+
+  // Each step's icon, in the disc beside its name.
+  const STEP_ICONS = { language: "language", network: "wifi", activation: "licence", company: "organization", owner: "user",
+    voice: "voice", model: "blu", connections: "connections", accounts: "users", backup: "backup", tour: "tour" };
+
+  async function loadAccounts() {
+    acc = JSON.parse(await ask(bridge, "accounts"));
+    if (snap?.current === "accounts") renderStep();
+  }
+
+  function renderStep() {
+    const box = $("step");
+    box.textContent = "";
+    if (!snap) return;
+    const id = snap.current;
+    box.dataset.step = id;
+    box.append(el("header", { class: "page-heading" }, el("span", { class: "disc" }, icon(STEP_ICONS[id] || "info")),
+      el("div", {}, el("h2", {}, t("step." + id)))), ...(renderers[id]() || []).filter(Boolean));
+  }
+
+  function renderRail() {
+    const rail = $("rail");
+    rail.textContent = "";
+    for (const s of snap.steps) {
+      rail.append(el("li", { class: (s.current ? "current " : "") + (s.done ? "done" : ""),
+        dataset: { step: s.id, done: String(s.done), current: String(s.current) } },
+        s.done ? el("span", { class: "tick" }, icon("check")) : null, t("step." + s.id)));
+    }
+  }
+
+  function render() {
+    document.documentElement.lang = state.language;
+    document.title = t("title");
+    $("title").textContent = t("title");
+    $("back").textContent = t("action.back");
+    if (!snap) return;
+    const last = snap.index === snap.steps.length - 1;
+    const shown = `${t("progress")} ${snap.index + 1} / ${snap.steps.length}`;
+    $("progress").textContent = state.language === "bn" ? shown.replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]) : shown;
+    $("back").disabled = snap.index === 0;
+    $("next").textContent = t(last ? "action.finish" : "action.next");
+    const current = snap.steps[snap.index];
+    // A required step's main button waits for the step to be done, except the ones that do
+    // their work from the button itself.
+    const selfCommitting = ["language", "company"].includes(current.id);
+    $("next").disabled = current.required && !current.done && !selfCommitting;
+    if (last) $("next").disabled = !snap.can_finish;
+    renderRail();
+    renderStep();
+  }
+
+  // `keep`: what was typed into the step is put back after it is drawn again.
+  async function refresh(keep = false) {
+    const typed = {};
+    if (keep) document.querySelectorAll("#step input[type=text], #step input[type=password]").forEach((i) => { typed[i.id] = i.value; });
+    snap = await askJson(bridge, "snapshot");
+    render();
+    for (const [id, value] of Object.entries(typed)) {
+      const input = document.getElementById(id);
+      if (input && !input.value) input.value = value;
+    }
+  }
+
+  $("back").onclick = async () => { const r = await askJson(bridge, "back"); say(r); draft.lastError = null; await refresh(); };
+  $("next").onclick = commit;
+
+  connectBridge("setup", async (s) => { state = s; if (bridge) render(); }).then(async (b) => {
+    bridge = b;
+    zones = JSON.parse(await ask(bridge, "zones"));
+    await refresh();
+    document.body.dataset.ready = "1";
+  });
+</script>
+</body>
+</html>

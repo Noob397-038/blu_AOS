@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>App Library</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tools input[type=search] { flex: 1; min-width: 200px; max-width: 360px; }
+    #updates-summary { font-size: 13px; }
+    .grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 14px; align-content: start; padding-bottom: 18px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);     /* more below: it fades */
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); padding: 1px; }
+    .grid > .empty { grid-column: 1 / -1; border: 1px dashed var(--line-2); border-radius: var(--radius); }
+    .item { background: var(--blu-panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
+      transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease), transform var(--fast) var(--ease); }
+    .item:hover { border-color: var(--line-2); background: color-mix(in srgb, var(--blu-text) 2%, var(--blu-panel)); }
+    .item.installed { border-color: var(--line-2); }
+    .item-head { display: flex; gap: 12px; align-items: center; }
+    .item-head .tile { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center;
+      background: var(--hover); border: 1px solid var(--line); color: var(--text-2); }
+    .item-head .tile .icon { width: 19px; height: 19px; }
+    .item-head .titles { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .item-head h3 { font-size: 15px; line-height: 20px; letter-spacing: -.01em; }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .desc { color: var(--text-2); }
+    .meta { font-size: 12.5px; line-height: 18px; color: var(--text-2); display: flex; flex-direction: column; gap: 6px;
+      padding-top: 12px; border-top: 1px solid var(--line); }
+    .buy { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--blu-text); }
+    .access { margin: 4px 0 0; padding-inline-start: 18px; }
+    .sig { font-size: 12.5px; line-height: 18px; color: var(--text-2); display: flex; gap: 7px; align-items: flex-start; }
+    .sig .icon { width: 14px; height: 14px; margin-top: 2px; }
+    .sig.bad { color: var(--blu-danger); }
+    .blocked { color: var(--blu-danger); font-size: 13px; padding: 8px 12px; border-radius: var(--radius-s);
+      background: var(--danger-soft); border: 1px solid var(--danger-line); }
+    .item > .row { margin-top: auto; padding-top: 2px; }
+    .item > .row:empty { display: none; }
+    .results { padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; }
+    .results h2 { font: 600 11px/16px var(--font); letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); margin-top: 6px; }
+    .results h2:first-child { margin-top: 0; }
+    .results ul { margin: 0; padding-inline-start: 18px; }
+    .banner .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .banner button { align-self: flex-start; margin-top: 8px; }
+    #confirm-text { font-size: 15px; line-height: 22px; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="head page-heading">
+    <span class="disc" id="disc"></span>
+    <div style="margin-inline-end:auto"><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+    <span id="updates-summary" class="muted"></span>
+    <button id="update-all" class="primary" data-action="update-all"></button>
+    <button id="rollback-all" data-action="rollback-all"></button>
+  </div>
+  <div class="banner" id="offline" role="alert" hidden>
+    <span data-icon="network"></span>
+    <div class="body">
+      <h2 id="offline-title"></h2>
+      <div id="offline-body"></div>
+      <button id="retry" data-action="retry"></button>
+    </div>
+  </div>
+  <div class="status" id="status" role="status"></div>
+  <div class="results" id="results" hidden></div>
+  <div class="tools" id="tools">
+    <input type="search" id="search" autocomplete="off">
+    <select id="category"></select>
+    <select id="kind"></select>
+    <button id="only-installed" aria-pressed="false"></button>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<div class="scrim" id="scrim">
+  <div class="dialog" role="dialog" aria-modal="true">
+    <div id="confirm-text"></div>
+    <div class="row"><button id="confirm-cancel"></button><button id="confirm-ok" class="primary"></button></div>
+  </div>
+</div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="../_shared/app.js"></script>
+<script>
+  let bridge, state = { strings: {}, language: "en", timezone: "UTC" };
+  let snap = null, confirmAction = null, onlyInstalled = false, lastResults = null;
+  const t = (key) => state.strings[key] ?? key;
+  const known = (key, fallback) => state.strings[key] ?? fallback;
+  const num = (n) => new Intl.NumberFormat(locale(state)).format(n);
+  const errorText = (code) => known("error." + code, t("error.failed"));
+
+  function say(result, doneKey) {
+    const ok = result.ok !== false;
+    $("status").textContent = ok ? (doneKey ? t(doneKey) : "") : errorText(result.error);
+    $("status").className = "status" + (ok ? "" : " err");
+  }
+
+  async function act(method, doneKey, ...args) {
+    const result = await askJson(bridge, method, ...args);
+    say(result, doneKey);
+    await refresh(true);
+    return result;
+  }
+
+  const price = (i) => i.included ? t("price.included")
+    : `${new Intl.NumberFormat(locale(state), { style: "currency", currency: i.currency }).format(i.price_cents / 100)} ${t("period." + i.period)}`;
+  const accessLabel = (a) => known("access." + a, a);
+  const badge = (text, danger) => el("span", { class: "badge" + (danger ? " danger" : "") }, text);
+  const action = (name, iconName, label, onclick, primary = false) =>
+    el("button", { ...(primary ? { class: "primary" } : {}), dataset: { action: name }, onclick }, icon(iconName), label);
+
+  function card(i) {
+    const sigBad = i.signature === "invalid" || i.signature === "unsigned";
+    const sig = el("div", { class: "sig" + (sigBad ? " bad" : ""), dataset: { signature: i.signature } },
+      icon(sigBad ? "warning" : i.signature === "valid" ? "shield" : "info"),
+      el("span", {}, t("signature." + i.signature), i.signer ? ` · ${t("signature.by")} ${i.signer}` : ""));
+    const buttons = [];
+    if (i.can_install) buttons.push(action("install", "download", t("action.install"), () => install(i), true));
+    if (i.can_update) buttons.push(action("update", "updates", t("action.update"), () => act("update", "done.updated", i.id), true));
+    if (i.can_rollback) buttons.push(action("rollback", "undo", t("action.rollback"), () => act("rollback", "done.rolled_back", i.id)));
+    if (i.kind === "app" && i.installed) buttons.push(action("open", "external", t("action.open"), () => act("open", "done.opened", i.id), true));
+    if (i.can_remove) buttons.push(action("remove", "trash", t("action.remove"), () => act("remove", "done.removed", i.id)));
+    return el("article", { class: "item" + (i.installed ? " installed" : ""),
+        dataset: { id: i.id, kind: i.kind, category: i.category, installed: String(i.installed) } },
+      el("div", { class: "item-head" },
+        el("span", { class: "tile" }, icon(i.kind === "department" ? "operations" : i.kind === "app" ? "grid" : "blu")),
+        el("div", { class: "titles" }, el("h3", {}, i.name),
+          el("div", { class: "badges" },
+            badge(t("kind." + i.kind)),
+            i.installed ? el("span", { class: "badge good", dataset: { badge: "installed" } }, icon("check"), t("installed")) : null,
+            i.withdrawn ? el("span", { class: "badge danger", dataset: { badge: "withdrawn" } }, icon("warning"), t("withdrawn")) : null))),
+      i.description ? el("div", { class: "desc" }, i.description) : null,
+      i.blocked && i.blocked !== "offline"
+        ? el("div", { class: "blocked", dataset: { blocked: i.blocked } }, t("blocked." + i.blocked)) : null,
+      el("div", { class: "meta" },
+        el("div", { class: "buy", dataset: { price: i.included ? "included" : "paid" } }, price(i)),
+        i.access.length
+          ? el("div", {}, t("access.title") + ":", el("ul", { class: "access" }, i.access.map((a) => el("li", {}, accessLabel(a)))))
+          : (i.category ? el("div", {}, t("access.none")) : null),
+        i.includes.length ? el("div", {}, `${t("includes")}: ${i.includes.map((x) => x.name).join(", ")}`) : null,
+        i.via ? el("div", {}, `${t("via")}: ${i.via}`) : null,
+        el("div", { class: "versions" },
+          i.installed ? `${t("installed_version")}: ${i.installed_version}` : `${t("available_version")}: ${i.version}`,
+          i.update_available ? ` → ${t("available_version")}: ${i.version}` : "",
+          i.previous_version ? ` · ${t("previous_version")}: ${i.previous_version}` : "")),
+      sig,
+      el("div", { class: "row" }, buttons));
+  }
+
+  function install(i) {
+    if (i.included) return act("install", "done.installed", i.id, false);
+    ask_confirm(`${t("confirm.price")}: ${price(i)}`, () => act("install", "done.installed", i.id, true), t("action.buy"));
+  }
+
+  function ask_confirm(text, then, okLabel) {
+    $("confirm-text").textContent = text;
+    $("confirm-ok").textContent = okLabel;
+    confirmAction = then;
+    $("scrim").classList.add("on");
+  }
+  $("confirm-cancel").onclick = () => { confirmAction = null; $("scrim").classList.remove("on"); };
+  $("confirm-ok").onclick = async () => {
+    const run = confirmAction;
+    confirmAction = null;
+    $("scrim").classList.remove("on");
+    if (run) await run();
+  };
+
+  function visible(i) {
+    const needle = $("search").value.trim().toLowerCase();
+    if (needle && !`${i.name} ${i.description}`.toLowerCase().includes(needle)) return false;
+    if ($("category").value && i.category !== $("category").value) return false;
+    if ($("kind").value && i.kind !== $("kind").value) return false;
+    if (onlyInstalled && !i.installed) return false;
+    return true;
+  }
+
+  function renderFilters() {
+    const category = $("category"), kind = $("kind");
+    const keepCat = category.value, keepKind = kind.value;
+    category.textContent = ""; kind.textContent = "";
+    category.append(el("option", { value: "" }, t("category.all")));
+    for (const c of snap.categories) category.append(el("option", { value: c }, known("category." + c, c)));
+    kind.append(el("option", { value: "" }, t("kind.all")),
+      el("option", { value: "agent" }, t("kind.agent")), el("option", { value: "department" }, t("kind.department")));
+    category.value = snap.categories.includes(keepCat) ? keepCat : "";
+    kind.value = keepKind;
+    $("tools").hidden = false;
+  }
+
+  function renderGrid() {
+    const grid = $("grid");
+    const scroll = grid.scrollTop;   // the list is rebuilt every few seconds; keep the reader's place
+    grid.textContent = "";
+    const items = snap.items.filter(visible);
+    if (!items.length) { grid.append(emptyState(t("empty"), "search", { id: "empty" })); return; }
+    for (const i of items) grid.append(card(i));
+    grid.scrollTop = scroll;
+  }
+
+  function renderResults() {
+    const box = $("results");
+    box.textContent = "";
+    box.hidden = !lastResults;
+    if (!lastResults) return;
+    const r = lastResults;
+    const section = (key, rows, withError) => rows.length ? [el("h2", {}, t("result." + key)),
+      el("ul", { dataset: { result: key } }, rows.map((x) => el("li", {}, x.name + (withError ? ` — ${errorText(x.error)}` : ""))))] : [];
+    box.append(...section("updated", r.updated ?? [], false), ...section("skipped", r.skipped ?? [], true),
+      ...section("failed", r.failed ?? [], true), ...section("rolled_back", r.rolled_back ?? [], false));
+    box.hidden = box.childNodes.length === 0;
+  }
+
+  function render() {
+    document.documentElement.lang = state.language;
+    document.title = t("title");
+    $("title").textContent = t("title");
+    $("subtitle").textContent = t("subtitle");
+    $("disc").replaceChildren(icon("grid"));
+    $("search").placeholder = t("search");
+    $("only-installed").textContent = t("filter.installed");
+    $("only-installed").setAttribute("aria-pressed", String(onlyInstalled));
+    setFace($("update-all"), "updates", t("action.update_all"));
+    setFace($("rollback-all"), "undo", t("action.rollback_all"));
+    $("confirm-cancel").textContent = t("action.cancel");
+    $("offline-title").textContent = t("offline.title");
+    $("offline-body").textContent = t("offline.body");
+    setFace($("retry"), "reload", t("action.retry"));
+    if (!snap) return;
+    $("offline").hidden = snap.online;
+    $("update-all").disabled = !snap.online || snap.updates_available === 0;
+    $("rollback-all").hidden = !snap.can_rollback_all;
+    $("updates-summary").textContent = !snap.online ? ""
+      : snap.updates_available ? `${num(snap.updates_available)} ${t(snap.updates_available === 1 ? "updates.one" : "updates.count")}` : t("updates.none");
+    renderFilters();
+    renderGrid();
+    renderResults();
+  }
+
+  async function refresh(always = false) {
+    const next = await askJson(bridge, "snapshot");
+    const differs = always || changed(snap, next);
+    snap = next;
+    if (differs) render();
+  }
+
+  $("update-all").onclick = async () => {
+    const r = await askJson(bridge, "updateAll");
+    say(r, null);
+    lastResults = r.ok ? r : null;
+    await refresh(true);
+  };
+  $("rollback-all").onclick = async () => {
+    const r = await askJson(bridge, "rollbackAll");
+    say(r, null);
+    lastResults = { rolled_back: r.rolled_back ?? [], failed: r.failed ?? [] };
+    await refresh(true);
+  };
+  $("retry").onclick = () => refresh(true);
+  document.querySelectorAll("[data-icon]").forEach((slot) => slot.replaceWith(icon(slot.dataset.icon)));
+  $("search").addEventListener("input", renderGrid);
+  $("category").addEventListener("change", renderGrid);
+  $("kind").addEventListener("change", renderGrid);
+  $("only-installed").onclick = () => { onlyInstalled = !onlyInstalled; render(); };
+
+  connectBridge("library", (s) => { state = s; if (bridge) render(); }).then(async (b) => {
+    bridge = b;
+    await refresh(true);
+    setInterval(() => refresh(), 5000);   // notices the connection coming back, or going
+    document.body.dataset.ready = "1";
+  });
+</script>
+</body>
+</html>

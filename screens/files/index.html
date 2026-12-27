@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>File Manager</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* The design's File Manager (screens/1920x1080/file-manager.png): the places and drives at the left, the
+       folder in the middle as tiles or a list, and what is chosen at the right. Every file is this computer's. */
+    html, body { height: 100%; }
+    .page { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; }
+    .page-heading { justify-content: space-between; }
+    .page-heading .leading { display: flex; align-items: center; gap: 12px; }
+    .panes { display: grid; grid-template-columns: 222px minmax(0, 1fr) 298px; grid-template-rows: minmax(0, 1fr); gap: 12px; min-height: 0; }
+    /* The left: places, then the drives */
+    .side { padding: 16px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+      scrollbar-width: thin; scrollbar-color: #1B4664 transparent; }
+    .side::-webkit-scrollbar { width: 6px; }
+    .side::-webkit-scrollbar-thumb { background: #1B4664; border-radius: 3px; }
+    .side::-webkit-scrollbar-track { background: transparent; }
+    /* More above or below than is in view: the edge fades, rather than cutting a line in half at the border */
+    .side.more-below { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); }
+    .side.more-above { -webkit-mask-image: linear-gradient(transparent, #000 28px); }
+    .side.more-above.more-below { -webkit-mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 36px), transparent); }
+    .side .eyebrow { padding: 4px 12px 6px; color: #72A6C9; }
+    #places { display: flex; flex-direction: column; gap: 0; }
+    #places button { justify-content: flex-start; height: 36px; padding: 0 11px; gap: 8px; border-color: transparent; background: transparent;
+      color: #A9C2D5; font-weight: 400; font-size: 12px; border-radius: 7px; }
+    #places button .icon { width: 15px; height: 15px; }
+    #places button:hover:not([disabled]) { background: #0C2940; border-color: transparent; }
+    #places button[aria-pressed="true"] { background: #0E3554; color: #fff; border-color: transparent; font-weight: 500; }
+    /* Local Storage, by whose a drive is: Blu AOS's own disk, drives plugged in, this computer's own (read-only) */
+    #storage { display: flex; flex-direction: column; gap: 16px; margin-top: 2px; }
+    .group { display: flex; flex-direction: column; gap: 8px; }
+    /* a group's name: a step quieter than the cards' own titles */
+    .group-head { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 16px;
+      font: 600 11.5px/16px var(--font); color: #D2E3F0; }
+    .group-head .icon { width: 14px; height: 14px; color: #86A9C3; flex: none; }
+    :lang(bn) .group-head { font-size: 12.5px; line-height: 18px; }
+    .group-note { display: flex; align-items: flex-start; gap: 8px; margin: -2px 0 2px; padding: 0 12px;
+      font-size: 11px; line-height: 15px; color: #8FA9BF; }
+    .group-note .icon { width: 14px; height: 14px; margin-top: 0.5px; flex: none; color: #86A9C3; }
+    .drive { display: flex; flex-direction: column; gap: 6px; padding: 10px 11px; text-align: start; align-items: stretch; height: auto;
+      background: #091C2B; border: 1px solid #15334A; border-radius: 8px; font-weight: 400; cursor: default; }
+    button.drive { cursor: pointer; }
+    button.drive:hover:not([disabled]) { border-color: #22577B; background: #0C2940; }
+    .drive.on { border-color: #249CF0; background: #0A2F53; }
+    .drive.reserved { border-style: dashed; }
+    /* this computer's own: an outline only, quieter than a card of Blu AOS's, as nothing here can be changed */
+    .drive.computer { background: transparent; border-color: #1A3B55; }
+    button.drive.computer:hover:not([disabled]) { border-color: #22577B; background: #0A1F31; }
+    .drive.computer.on { border-color: #249CF0; background: #0A2F53; }
+    .drive.computer .top .icon:first-child { color: #86A9C3; }
+    .drive.computer .bar > div { background: linear-gradient(90deg, #2A5675, #6E9AB8); }
+    .drive.locked .top .icon:first-child { color: var(--blu-warning); }
+    .drive.on .bar { background: #0E3A5E; }
+    /* the title row: its icon, then "Drive N" and the name, a long name wrapping under the name (never cut); and at
+       the far end, an eye where nothing on the drive can be changed */
+    .drive .top { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; column-gap: 8px; align-items: start;
+      min-width: 0; font-size: 12px; line-height: 16px; }
+    .drive .top .icon { color: var(--blu-accent-soft); width: 15px; height: 15px; margin-top: 0.5px; }
+    .drive .top .name { min-width: 0; }
+    .drive .top b { font-weight: 600; white-space: nowrap; margin-right: 6px; }
+    .drive .top .label { display: inline-block; max-width: 100%; color: var(--text-2); overflow-wrap: anywhere; }
+    .drive .top .ro { width: 13px; height: 13px; margin-top: 1.5px; color: #86A9C3; }
+    .drive .bar { margin: 0; max-width: none; height: 5px; }
+    .drive .facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 11px; line-height: 15px;
+      color: var(--text-2); }
+    .drive .facts span:first-child { min-width: 0; overflow-wrap: anywhere; }      /* Bangla's longer words wrap inside the card */
+    .drive .facts span:last-child { color: var(--text-3); white-space: nowrap; margin-left: auto; }
+    .drive .badges { display: flex; flex-wrap: wrap; gap: 5px; }
+    .drive .badges .badge { height: 20px; font-size: 11px; }
+    .drive .why { font-size: 11px; line-height: 15px; color: var(--text-2); }
+    /* The middle: where you are, and what is there */
+    .folder { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; }
+    .toolbar { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); flex: none; }
+    .toolbar button.square { width: 46px; height: 38px; }
+    .toolbar #view { width: 38px; background: #071A2A; border-color: #1A3852; }
+    #crumbs { display: flex; align-items: center; gap: 2px; height: 38px; padding: 0 6px; min-width: 0; max-width: 46%;
+      border: 1px solid #1F638D; background: #0B2740; border-radius: 7px; overflow: hidden; }
+    #crumbs > .icon { margin: 0 4px 0 6px; color: var(--blu-accent-soft); }
+    #crumbs button { height: 30px; padding: 0 6px; background: transparent; border-color: transparent; color: var(--text-2); font-weight: 500;
+      white-space: nowrap; }
+    #crumbs button:hover:not([disabled]) { background: var(--hover); color: var(--blu-text); border-color: transparent; }
+    #crumbs button:last-of-type { color: var(--blu-text); }
+    #crumbs .sep { width: 12px; height: 12px; color: var(--text-3); }
+    #find { flex: 1; height: 38px; min-width: 120px; font-size: 13px; }
+    /* where the open drive can only be read: a status, not a button */
+    #ro { flex: none; height: 22px; padding: 0 8px; font-size: 11px; color: #A9C2D5; background: #0B2841;
+      border: 1px solid #1B4664; border-radius: 11px; }
+    #ro .icon { color: #86A9C3; }
+    #empty-bin { height: 38px; }
+    .status { margin: 8px 12px 0; }
+    #list { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; border: 0; background: transparent; border-radius: 0; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(235px, 100%), 1fr)); gap: 12px; align-content: start; }
+    .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 118px; padding: 12px;
+      background: #071C2D; border: 1px solid #16344D; border-radius: 10px; cursor: pointer; text-align: center; min-width: 0;
+      transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease); user-select: none; }
+    .tile { border-color: #21415A; }
+    .tile:hover { background: #0B2740; border-color: #22577B; }
+    .tile.selected { background: #0A2F53; border-color: #249CF0; box-shadow: 0 0 18px #139BFF26; }
+    .tile .icon { width: 28px; height: 28px; color: var(--blu-accent); stroke-width: 1.5; margin-bottom: 6px; }
+    .tile .fname { font-size: 13px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tile .sub { font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+    td.name { min-width: 200px; }
+    td.name .file { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    td.name .file > .icon { color: var(--blu-accent-soft); }
+    td.name .fname { font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+    tr.folder { cursor: pointer; }
+    tbody tr { cursor: pointer; }
+    tbody tr.selected td { background: #0C395C; }
+    /* The right: what is chosen */
+    .props { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 0; overflow-y: auto; }
+    .props > h2 { display: flex; align-items: center; gap: 9px; }
+    .props > h2 .icon { color: var(--blu-accent); }
+    .shown { height: 145px; flex: none; margin-bottom: 7px; border: 1px solid #16344D; border-radius: 10px; display: grid; place-items: center;
+      background: radial-gradient(circle at 50% 45%, #0E4C80 0, #071C2D 70%); }
+    .shown .icon { width: 64px; height: 64px; color: var(--blu-accent); stroke-width: 1.3; }
+    .props .name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+    .props .sub { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
+    .facts-list { display: flex; flex-direction: column; }
+    .fact { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; min-height: 23px; align-items: center;
+      font-size: 11.5px; border-bottom: 1px solid #173B56; }
+    .fact span { color: var(--text-2); }
+    .fact b { font-weight: 500; text-align: end; overflow-wrap: anywhere; }
+    .moves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+    .moves button { height: 34px; }
+    .moves button:is([data-action="into"], [data-action="open"], [data-action="download"], [data-action="restore"]) { grid-column: 1 / -1; }
+    .moves button[data-action="delete"] { background: #381322; border-color: #A8324C; color: #FFB3C0; }
+    .props .said { font-size: 11px; color: #90ABC4; line-height: 16px; padding-top: 12px; border-top: 1px solid #173B56; }
+    /* A file opened to look at: shown inert, in the panel */
+    .preview { display: none; flex-direction: column; gap: 8px; min-height: 240px; flex: 1; }
+    .preview.on { display: flex; }
+    .preview header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .preview header h2 { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .preview iframe { flex: 1; min-height: 200px; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--blu-background); }
+    .preview .muted { font-size: 11px; display: flex; align-items: center; gap: 6px; }
+    @media (max-height: 820px) {
+      .page { padding: 14px 16px; gap: 10px; }
+      .tile { height: 100px; }
+      .shown { height: 110px; }
+    }
+    @media (max-width: 1150px) {
+      .panes { grid-template-columns: 200px minmax(0, 1fr); }
+      .props { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header class="page-heading">
+    <div class="leading">
+      <span class="disc" id="disc"></span>
+      <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+    </div>
+  </header>
+  <div class="panes">
+    <nav class="card side">
+      <div class="eyebrow" id="h-places"></div>
+      <div id="places"></div>
+      <div class="eyebrow" id="h-storage" style="margin-top:4px"></div>
+      <div id="storage"></div>
+    </nav>
+    <section class="card folder">
+      <div class="toolbar">
+        <button class="square" id="up"></button>
+        <button class="square" id="reload"></button>
+        <div id="crumbs"></div>
+        <span class="badge" id="ro" hidden></span>
+        <input type="search" id="find" autocomplete="off" spellcheck="false">
+        <button id="empty-bin" hidden></button>
+        <button class="square" id="view"></button>
+      </div>
+      <div class="status" id="status" role="status"></div>
+      <div id="list"></div>
+    </section>
+    <aside class="card props" id="props">
+      <h2><span data-icon="info"></span><span id="h-props"></span></h2>
+      <div id="chosen"></div>
+      <div class="preview" id="preview">
+        <header><h2 id="preview-name"></h2><button id="preview-close" class="quiet"></button></header>
+        <iframe id="frame" sandbox="" referrerpolicy="no-referrer" title="preview"></iframe>
+        <div class="muted" id="preview-note"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+<div class="scrim" id="ask"><div class="dialog" role="alertdialog" aria-modal="true">
+  <h2 id="ask-title"></h2><p id="ask-body"></p>
+  <div class="field" id="ask-field" hidden><label for="ask-name" id="ask-label"></label><input type="text" id="ask-name" autocomplete="off" spellcheck="false"></div>
+  <div class="error" id="ask-error" role="status"></div>
+  <div class="row"><button id="ask-no"></button><button id="ask-yes"></button></div>
+</div></div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="../_shared/app.js"></script>
+<script>
+  let bridge, state = { strings: {}, language: "en", timezone: "UTC", volumes: [], places: [], reserved: {} };
+  let place = "home", path = "", listing = { entries: [], crumbs: [] }, asked = null, chosen = null, view = "grid";
+  const t = (key) => state.strings[key] ?? key;
+  const errorText = (code) => t("error." + code) !== "error." + code ? t("error." + code) : t("error.failed");
+  try { if (localStorage.getItem("files.view") === "list") view = "list"; } catch (e) { /* no storage: tiles */ }
+
+  function setStatus(message, isError = false) {
+    $("status").textContent = message;
+    $("status").className = "status" + (isError ? " err" : "");
+  }
+
+  // What a file is, from its name: only to choose its icon and the word for it, never to open it.
+  const KINDS = { image: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"], document: ["txt", "md", "pdf", "doc", "docx", "odt", "rtf"],
+                  code: ["json", "sh", "py", "js", "html", "css", "xml", "yaml", "yml", "toml", "c", "h"],
+                  sheet: ["csv", "xls", "xlsx", "ods"], archive: ["zip", "tar", "gz", "xz", "7z", "deb"] };
+  function kindOf(f) {
+    if (f.kind === "folder") return "folder";
+    const ext = f.name.includes(".") ? f.name.split(".").pop().toLowerCase() : "";
+    return Object.keys(KINDS).find((k) => KINDS[k].includes(ext)) || "file";
+  }
+  const ICON = { folder: "folder", image: "image", document: "file-text", code: "file-text", sheet: "file-text", archive: "archive", file: "file" };
+  const glyph = (f) => { const name = ICON[kindOf(f)]; return (window.BLU_ICONS || {})[name] ? name : "file"; };
+
+  // ---- the preview: inert data shown in a script-less, origin-less sandboxed frame ----
+  const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+  function frameDocument(inner) {
+    const css = getComputedStyle(document.documentElement);
+    const text = css.getPropertyValue("--blu-text"), bg = css.getPropertyValue("--blu-background");
+    return `<!doctype html><meta charset="utf-8">` +
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">` +
+      `<style>html,body{margin:0;background:${bg};color:${text}}` +
+      `pre{margin:0;padding:12px;white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospace,monospace}` +
+      `img{max-width:100%;display:block;margin:12px auto}</style>${inner}`;
+  }
+
+  async function openPreview(row) {
+    setStatus("");
+    const result = await askJson(bridge, "preview", row.id);
+    if (!result.ok) { setStatus(errorText(result.error), true); return; }
+    $("preview-name").textContent = result.name;
+    $("frame").srcdoc = result.kind === "text"
+      ? frameDocument(`<pre>${escapeHtml(result.text)}</pre>`)
+      : frameDocument(`<img alt="" src="data:${result.mime};base64,${result.data}">`);
+    setFace($("preview-note"), "lock", t("preview.sandbox") + (result.truncated ? " " + t("preview.truncated") : ""));
+    $("preview").classList.add("on");
+  }
+
+  function closePreview() {
+    $("preview").classList.remove("on");
+    $("frame").srcdoc = "";
+  }
+
+  // ---- Local Storage: the drives that hold a person's files, by whose they are ----
+  // This computer's own first (Places already lists Blu AOS's own drives and those plugged in), then Blu AOS's.
+  const GROUPS = ["computer", "own", "reserved", "usb"];
+  const number = (n) => new Intl.NumberFormat(locale(state)).format(n);
+  const driveName = (v) => v.label || t(v.kind === "usb" ? "unnamed.usb" : "unnamed.computer");
+  // A name more than one drive has ("New Volume", three times on the ASUS) is told apart by the drive's number.
+  function fullName(v) {
+    const same = state.volumes.filter((d) => d.kind !== "reserved" && d.role !== "home" && driveName(d) === driveName(v)).length;
+    return same > 1 ? `${driveName(v)} (${t("drive").replace("{n}", number(v.number))})` : driveName(v);
+  }
+
+  function groupHead(kind, volumes) {
+    if (kind === "own") return el("div", { class: "group-head" }, icon("storage"),
+      el("span", {}, t(volumes.some((v) => v.portable) ? "group.own.portable" : "group.own")));
+    if (kind === "usb") return el("div", { class: "group-head" }, icon("usb"), el("span", {}, t("group.usb")));
+    if (kind === "computer") return el("div", { class: "group-head" }, icon("computer"), el("span", {}, t("group.computer")));
+    return null;                                     // the reserved area says what it is on its own card
+  }
+
+  function driveCard(v) {
+    const open = Boolean(v.place);                     // Home, and every drive that can be looked into
+    const share = v.used === null || !v.size ? null : Math.min(100, Math.round((v.used / v.size) * 100));
+    const facts = v.free === null ? formatBytes(v.size, state)
+      : t("free").replace("{free}", formatBytes(v.free, state)).replace("{size}", formatBytes(v.size, state));
+    const glyph = v.kind === "reserved" ? "shield" : v.role === "home" ? "home"
+      : v.kind === "usb" ? "usb" : "storage";
+    // Selected here only where Places does not show it already (this computer's drives are opened from here alone).
+    const here = open && v.place === place && !state.places.some((p) => p.id === v.place);
+    const readOnly = v.read_only && v.kind !== "reserved" && !v.locked;
+    return el(open ? "button" : "div", { class: "drive " + v.kind + (v.locked ? " locked" : "") + (here ? " on" : ""),
+      dataset: { id: v.id, kind: v.kind, number: String(v.number) }, ...(open ? { onclick: () => go(v.place, "") } : {}),
+      ...(readOnly ? { "aria-description": t("readonly") } : {}) },
+      el("div", { class: "top" }, icon(glyph),
+        el("span", { class: "name" }, el("b", {}, t("drive").replace("{n}", number(v.number))),
+          el("span", { class: "label" }, v.kind === "reserved" ? t("reserved.title") : v.role === "home" ? t("place.home") : driveName(v))),
+        readOnly ? el("span", { title: t("readonly") }, icon("read-only", { class: "ro" })) : null),
+      share === null ? null : el("div", { class: "bar" }, el("div", { style: `width:${share}%` })),
+      el("div", { class: "facts" }, el("span", {}, facts), el("span", {}, v.filesystem || t("unformatted"))),
+      v.kind === "reserved" ? el("div", { class: "badges" }, mark(t("kind.reserved"), "good"))
+        : v.locked ? el("div", { class: "badges" }, el("span", { class: "badge warn" }, icon("lock"), t("locked"))) : null,
+      v.kind === "reserved" ? el("div", { class: "why" }, t(state.reserved.protected ? "reserved.protected" : "reserved.unprotected"))
+        : v.locked ? el("div", { class: "why" }, t("locked.why")) : null);
+  }
+
+  function renderStorage() {
+    const groups = GROUPS.map((kind) => [kind, state.volumes.filter((v) => v.kind === kind)]).filter(([, vs]) => vs.length);
+    $("storage").replaceChildren(...groups.map(([kind, volumes]) => el("section", { class: "group", dataset: { group: kind } },
+      groupHead(kind, volumes),
+      kind === "computer" ? el("p", { class: "group-note" }, icon("read-only"), el("span", {}, t("group.computer.note"))) : null,
+      ...volumes.map(driveCard))));
+    // Blu AOS's own space, when this is a development copy with no reserved area: said, not hidden.
+    if (!state.reserved.installed && !state.volumes.some((v) => v.kind === "reserved")) {
+      $("storage").append(el("div", { class: "drive reserved", dataset: { kind: "reserved-absent" } },
+        el("div", { class: "top" }, icon("shield"), el("span", { class: "name" }, el("b", {}, t("reserved.title")))),
+        el("div", { class: "facts" }, el("span", {}, formatBytes(state.reserved.intended, state)), el("span", {}, "")),
+        el("div", { class: "why" }, t("reserved.absent"))));
+    }
+    edges();
+  }
+
+  // Whether there is more of the column above or below what is in view: its edge fades to say so.
+  function edges() {
+    const side = document.querySelector(".side");
+    side.classList.toggle("more-above", side.scrollTop > 2);
+    side.classList.toggle("more-below", side.scrollTop + side.clientHeight < side.scrollHeight - 2);
+  }
+
+  // Every place that can be looked in: the places listed, and the drives opened from Local Storage.
+  function placeOf(id) {
+    const listed = state.places.find((p) => p.id === id);
+    if (listed) return listed;
+    const v = state.volumes.find((d) => d.place === id);
+    return v ? { id, kind: "drive", drive: v.kind, name: fullName(v), read_only: v.read_only } : null;
+  }
+  function placeName(p) {
+    if (p.kind !== "drive") return t("place." + p.kind);
+    return p.name || t(p.drive === "usb" ? "unnamed.usb" : "unnamed.computer");
+  }
+
+  function renderPlaces() {
+    $("places").replaceChildren(...state.places.map((p) => {
+      const button = el("button", { dataset: { place: p.id, drive: p.drive || "" }, "aria-pressed": String(p.id === place), onclick: () => go(p.id, "") });
+      setFace(button, p.kind === "home" ? "home" : p.kind === "bin" ? "trash" : p.drive === "usb" ? "usb" : "storage", placeName(p));
+      return button;
+    }));
+  }
+
+  function entries() {
+    const needle = $("find").value.trim().toLowerCase();
+    return (listing.entries ?? []).filter((f) => !needle || f.name.toLowerCase().includes(needle));
+  }
+
+  function moves(f) {
+    return [f.kind === "folder" && place !== "bin" ? actionButton("into", "folder", t("action.open"), (e) => { e.stopPropagation(); into(f); }) : null,
+      f.previewable && place !== "bin" ? actionButton("open", "eye", t("action.open"), (e) => { e.stopPropagation(); openPreview(f); }) : null,
+      f.can_download ? actionButton("download", "download", t("action.download"), (e) => { e.stopPropagation(); download(f); }) : null,
+      f.can_restore ? actionButton("restore", "undo", t("action.restore"), (e) => { e.stopPropagation(); restore(f); }) : null,
+      f.can_rename ? actionButton("rename", "file-text", t("action.rename"), (e) => { e.stopPropagation(); askRename(f); }) : null,
+      f.can_delete ? actionButton("delete", "trash", t(f.for_good ? "action.delete_forever" : "action.delete"),
+        (e) => { e.stopPropagation(); askDelete(f); }) : null];
+  }
+
+  const into = (f) => go(place, (path ? path + "/" : "") + f.name);
+  const sub = (f) => f.kind === "folder" ? t("folder") : `${t("type." + kindOf(f))} · ${formatBytes(f.size, state)}`;
+  function choose(f) { chosen = f.id; renderChosen(); document.querySelectorAll("#list [data-id]").forEach((n) => n.classList.toggle("selected", n.dataset.id === chosen)); }
+
+  function renderList() {
+    const here = placeOf(place);
+    const crumbs = [icon("folder"), el("button", { dataset: { path: "" }, onclick: () => go(place, "") }, here ? placeName(here) : "")];
+    for (const crumb of listing.crumbs ?? []) {
+      crumbs.push(icon("chevron-right", { class: "sep" }), el("button", { dataset: { path: crumb.path }, onclick: () => go(place, crumb.path) }, crumb.name));
+    }
+    $("crumbs").replaceChildren(...crumbs);
+    $("up").disabled = !path;
+    const locked = Boolean(here && here.kind === "drive" && here.read_only);     // looking at a drive nothing can change
+    $("ro").hidden = !locked;
+    setFace($("ro"), "read-only", t("readonly"));
+    $("empty-bin").hidden = place !== "bin" || !(listing.entries ?? []).length;
+    setFace($("empty-bin"), "trash", t("action.empty_bin"));
+    $("view").replaceChildren(icon(view === "grid" ? "list" : "grid"));
+    $("view").title = t(view === "grid" ? "view.list" : "view.grid");
+
+    const shown = entries();
+    if (shown.length === 0) {
+      $("list").replaceChildren(emptyState(t($("find").value.trim() ? "empty.find" : place === "bin" ? "empty.bin" : path ? "empty" : "empty.home"),
+        place === "bin" ? "trash" : "folder"));
+    } else if (view === "grid") {
+      $("list").replaceChildren(el("div", { class: "tiles" }, ...shown.map((f) => {
+        const tile = el("div", { class: "tile" + (f.id === chosen ? " selected" : ""), tabindex: "0", dataset: { id: f.id, kind: f.kind, name: f.name } },
+          icon(glyph(f)), el("span", { class: "fname", title: f.name }, f.name), el("span", { class: "sub" }, sub(f)));
+        tile.onclick = () => choose(f);
+        tile.ondblclick = () => (f.kind === "folder" && place !== "bin" ? into(f) : f.previewable && place !== "bin" ? openPreview(f) : null);
+        tile.onkeydown = (e) => { if (e.key === "Enter") tile.ondblclick(); };
+        return tile;
+      })));
+    } else {
+      const rows = shown.map((f) => {
+        const folder = f.kind === "folder";
+        const row = el("tr", { class: (folder ? "folder" : "") + (f.id === chosen ? " selected" : ""), dataset: { id: f.id, kind: f.kind, name: f.name } },
+          el("td", { class: "name" }, el("div", { class: "file" }, icon(glyph(f)), el("span", { class: "fname" }, f.name))),
+          el("td", { class: "num" }, folder ? t("folder") : formatBytes(f.size, state)),
+          el("td", { class: "num" }, formatDate(f.modified, state) ?? "—"),
+          el("td", { class: "actions" }, ...moves(f).filter((b) => b && b.dataset.action !== "into")));
+        row.onclick = () => (folder && place !== "bin" ? into(f) : choose(f));
+        row.tabIndex = 0;                     // the keyboard reaches each row: Enter opens it, as a click does
+        row.addEventListener("keydown", (e) => {
+          if ((e.key === "Enter" || e.key === " ") && e.target === row) { e.preventDefault(); row.onclick(); }
+        });
+        return row;
+      });
+      $("list").replaceChildren(el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, t("col.name")), el("th", { class: "num" }, t("col.size")),
+          el("th", { class: "num" }, t("col.date")), el("th"))),
+        el("tbody", {}, rows)));
+    }
+    renderChosen();
+  }
+
+  // What is chosen, or (nothing chosen) the folder itself.
+  function renderChosen() {
+    const f = (listing.entries ?? []).find((e) => e.id === chosen);
+    const here = placeOf(place);
+    const where = [here ? placeName(here) : "", ...(listing.crumbs ?? []).map((c) => c.name)].filter(Boolean).join(" / ");
+    if (!f) {
+      $("chosen").replaceChildren(
+        el("div", { class: "shown" }, icon(place === "bin" ? "trash" : "folder")),
+        el("div", {}, el("div", { class: "name" }, where), el("div", { class: "sub" }, t("props.none"))),
+        el("div", { class: "facts-list" }, el("div", { class: "fact" }, el("span", {}, t("props.items")), el("b", {}, String((listing.entries ?? []).length)))));
+      return;
+    }
+    const facts = [["props.type", f.kind === "folder" ? t("folder") : t("type." + kindOf(f))],
+                   ["props.size", f.kind === "folder" ? "—" : formatBytes(f.size, state)],
+                   ["props.modified", formatDate(f.modified, state) ?? "—"], ["props.location", where]];
+    $("chosen").replaceChildren(...[
+      el("div", { class: "shown" }, icon(glyph(f))),
+      el("div", { class: "name" }, f.name),
+      el("div", { class: "facts-list" }, ...facts.map(([key, value]) => el("div", { class: "fact" }, el("span", {}, t(key)), el("b", {}, value)))),
+      el("div", { class: "moves", dataset: { id: f.id } }, ...moves(f).filter(Boolean)),
+      // what Delete does, said only where something can be deleted (the bin's own page says it already)
+      place === "bin" || !f.can_delete ? null : el("div", { class: "said" }, t(f.for_good ? "purge.body" : "delete.body"))].filter(Boolean));
+  }
+
+  function render() {
+    document.documentElement.lang = state.language;
+    document.title = t("title");
+    $("title").textContent = t("title");
+    $("subtitle").textContent = t("subtitle");
+    $("disc").replaceChildren(icon("folder"));
+    $("h-places").textContent = t("places");
+    $("h-storage").textContent = t("storage");
+    $("h-props").textContent = t("props");
+    $("find").placeholder = t("find");
+    $("up").title = t("up"); $("up").replaceChildren(icon("back"));
+    $("reload").title = t("reload"); $("reload").replaceChildren(icon("reload"));
+    $("preview-close").textContent = t("action.close");
+    $("ask-no").textContent = t("action.cancel");
+    renderStorage(); renderPlaces(); renderList();
+  }
+
+  async function go(toPlace, toPath) {
+    const result = await askJson(bridge, "list", toPlace, toPath);
+    if (!result.ok) {                          // it has gone (a drive pulled out, a folder deleted): back to the user's own area
+      if (toPlace !== "home" || toPath) return go("home", "");
+      listing = { entries: [], crumbs: [] };
+    } else {
+      if (toPlace !== place || toPath !== path) { closePreview(); chosen = null; $("find").value = ""; }
+      place = result.place; path = result.path; listing = result;
+    }
+    renderStorage(); renderPlaces(); renderList();
+  }
+
+  function setView(next) {
+    view = next === "list" ? "list" : "grid";
+    try { localStorage.setItem("files.view", view); } catch (e) { /* per viewer only */ }
+    renderList();
+  }
+
+  async function download(f) {
+    const result = await askJson(bridge, "download", f.id);
+    setStatus(result.ok ? `${t("status.saved")} ${result.saved_to}` : errorText(result.error), !result.ok);
+  }
+
+  async function restore(f) {
+    const result = await askJson(bridge, "restore", f.id);
+    setStatus(result.ok ? t("status.restored") : errorText(result.error), !result.ok);
+    await go(place, path);
+  }
+
+  // ---- asking first: a new name, or whether to delete ----
+  function question(what) {
+    asked = what;
+    $("ask-title").textContent = what.title;
+    $("ask-body").textContent = what.body ?? "";
+    $("ask-body").hidden = !what.body;
+    $("ask-field").hidden = what.name === undefined;
+    $("ask-label").textContent = t("rename.label");
+    $("ask-name").value = what.name ?? "";
+    $("ask-error").textContent = "";
+    $("ask-yes").textContent = what.yes;
+    $("ask-yes").className = what.danger ? "danger" : "primary";
+    $("ask").classList.add("on");
+    if (what.name !== undefined) { $("ask-name").focus(); $("ask-name").select(); } else $("ask-no").focus();
+  }
+  function closeAsk() { asked = null; $("ask").classList.remove("on"); }
+
+  function askRename(f) {
+    question({ title: t("rename.title"), name: f.name, yes: t("action.save"),
+      run: () => askJson(bridge, "rename", f.id, $("ask-name").value) });
+  }
+  function askDelete(f) {
+    const forGood = Boolean(f.for_good);      // in the bin, and on a drive that may be written
+    question({ title: t(forGood ? "purge.title" : "delete.title").replace("{name}", f.name), body: t(forGood ? "purge.body" : "delete.body"),
+      yes: t(forGood ? "action.delete_forever" : "action.delete"), danger: true,
+      run: () => askJson(bridge, "remove", f.id, true), done: forGood ? "" : t("status.binned") });
+  }
+  async function answerYes() {
+    if (!asked) return;
+    const what = asked, result = await what.run();
+    if (!result.ok) { $("ask-error").textContent = errorText(result.error); return; }
+    closeAsk();
+    closePreview();
+    setStatus(what.done ?? "");
+    chosen = null;
+    await go(place, path);
+  }
+
+  // A drive plugged in or pulled out changes what there is: look every few seconds, and say so.
+  async function watchStorage() {
+    const next = await askJson(bridge, "storage");
+    if (!changed({ v: state.volumes, p: state.places, r: state.reserved }, { v: next.volumes, p: next.places, r: next.reserved })) return;
+    const before = state.places.length;
+    state = { ...state, ...next };
+    if (next.places.length !== before) setStatus(t(next.places.length > before ? "status.plugged" : "status.pulled"));
+    if (!placeOf(place)) await go("home", "");
+    else { renderStorage(); renderPlaces(); }
+  }
+
+  document.querySelectorAll("[data-icon]").forEach((slot) => slot.replaceWith(icon(slot.dataset.icon)));
+  $("preview-close").onclick = closePreview;
+  $("ask-no").onclick = closeAsk;
+  $("ask-yes").onclick = answerYes;
+  $("ask").addEventListener("click", (e) => { if (e.target === $("ask")) closeAsk(); });
+  $("ask-name").addEventListener("keydown", (e) => { if (e.key === "Enter") answerYes(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAsk(); });
+  $("empty-bin").onclick = () => question({ title: t("empty_bin.title"), body: t("empty_bin.body"), yes: t("action.empty_bin"), danger: true,
+    run: () => askJson(bridge, "emptyBin", true) });
+  $("up").onclick = () => { const parts = path.split("/"); parts.pop(); go(place, parts.join("/")); };
+  $("reload").onclick = () => go(place, path);
+  $("view").onclick = () => setView(view === "grid" ? "list" : "grid");
+  $("find").addEventListener("input", renderList);
+  document.querySelector(".side").addEventListener("scroll", edges, { passive: true });
+  window.addEventListener("resize", edges);
+
+  connectBridge("files", (s) => { state = { ...state, ...s }; if (bridge) render(); }).then(async (b) => {
+    bridge = b;
+    render();
+    await go("home", "");
+    setInterval(watchStorage, 3000);
+    document.body.dataset.ready = "1";
+  });
+</script>
+</body>
+</html>

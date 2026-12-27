@@ -1,0 +1,26 @@
+#!/bin/sh
+# For 61-bluaos-own-disk.rules: is this Blu AOS part this start-up's own? If so, print its link under /dev.
+#   own-disk part DISK_GPT_ID GPT_NAME      a partition: bluaos-state on the own disk -> disk/bluaos/state
+#   own-disk volume VG LV                   a volume of the pool: data or models of the own volume group
+# The own disk and volume group come from the kernel's command line (bluaos.disk=, bluaos.vg=). Without them (an
+# installation made before disk identities, or the installer pendrive) any Blu AOS's parts are taken, as before.
+# CMDLINE moves the command line for the tests.
+disk=
+vg=
+for word in $(cat "${CMDLINE:-/proc/cmdline}" 2>/dev/null); do
+    case "$word" in
+        bluaos.disk=*) disk=${word#bluaos.disk=} ;;
+        bluaos.vg=*) vg=${word#bluaos.vg=} ;;
+    esac
+done
+lower() { printf '%s' "$1" | tr 'A-F' 'a-f'; }
+case "$1" in
+    part)
+        [ -n "$3" ] && [ "${3#bluaos-}" != "$3" ] || exit 1
+        [ -z "$disk" ] || [ "$(lower "$2")" = "$(lower "$disk")" ] || exit 1
+        echo "disk/bluaos/${3#bluaos-}" ;;
+    volume)
+        [ "$2" = "${vg:-bluaos}" ] || exit 1
+        case "$3" in data|models) echo "disk/bluaos/$3" ;; *) exit 1 ;; esac ;;
+    *) exit 1 ;;
+esac

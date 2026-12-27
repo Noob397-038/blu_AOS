@@ -1,0 +1,21 @@
+# Blu AOS's apps (bluaos/appinstall.py): install, update, remove or roll back an app the shell asked for, after
+# checking its package again in full (signature, sums, the files' rules), never running anything of it. Started by
+# bluaos-apps.path; it runs as root (the apps' folders are root's and read-only to everyone) and trusts nothing in the
+# request but which app, which package file in incoming/, and the catalogue's checksum and access to compare.
+
+[Unit]
+Description=Blu AOS: apps
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/bluaos
+ExecStart=/usr/bin/python3 -m bluaos.appinstall run
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bluaos/apps /run/bluaos/apps
+StandardOutput=journal
+StandardError=journal

@@ -1,0 +1,76 @@
+#!/bin/sh
+# The boot splash around Blu AOS's session (bluaos.service, bluaos-installer.service); run as root.
+#
+#   screen preflight     an installed machine's data must be attached at /home/blu before Blu AOS starts;
+#                        if it is not, that is said on the splash and the start is given up for now
+#   screen handover      just before the display server: the splash lets go of the screen, keeping its picture
+#   screen release       once the session is up: the splash goes, its last picture staying until Blu AOS draws
+#   screen ended         after the session (systemd gives EXIT_STATUS): if the screen itself could not be
+#                        started, or the shell would not stay up, the splash comes back and says so
+#   screen say WHAT      show Blu AOS's message WHAT on the splash (image/plymouth/bluaos.script)
+#
+# kiosk.sh's own exit codes: 3 the display server did not start, 4 the shell would not stay up.
+# After two display server failures in a row, the next start uses the plainest way of drawing
+# (/run/bluaos/safe-graphics, read by kiosk.sh).
+
+RUN=/run/bluaos
+DISPLAY_FAILED=3
+SHELL_FAILED=4
+
+splash_up() { plymouth --ping 2>/dev/null; }
+
+say() {
+    if ! splash_up; then
+        plymouthd --mode=boot 2>/dev/null || return 0
+        plymouth show-splash 2>/dev/null
+    fi
+    plymouth display-message --text="bluaos:$1" 2>/dev/null
+    echo "bluaos: $1" >&2
+}
+
+mkdir -p "$RUN"
+case "${1-}" in
+    preflight)
+        mountpoint -q /home/blu && exit 0
+        systemctl start home-blu.mount 2>/dev/null
+        mountpoint -q /home/blu && exit 0
+        say data-missing
+        sleep 15
+        exit 1
+        ;;
+    handover)
+        splash_up && plymouth deactivate
+        exit 0
+        ;;
+    release)
+        sleep 4
+        splash_up && plymouth quit --retain-splash
+        exit 0
+        ;;
+    ended)
+        case "${EXIT_STATUS-}" in
+            "$DISPLAY_FAILED")
+                failures=$(( $(cat "$RUN/display-failures" 2>/dev/null || echo 0) + 1 ))
+                echo "$failures" > "$RUN/display-failures"
+                [ "$failures" -ge 2 ] && touch "$RUN/safe-graphics"
+                say display
+                sleep 6
+                ;;
+            "$SHELL_FAILED")
+                say restarting
+                sleep 4
+                ;;
+            *)
+                rm -f "$RUN/display-failures"
+                ;;
+        esac
+        exit 0
+        ;;
+    say)
+        say "$2"
+        ;;
+    *)
+        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2
+        exit 2
+        ;;
+esac

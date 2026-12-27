@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Security</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* Security: Blu's circuit breakers (gate 1). For the first two weeks they only watch: each circuit's traffic is
+       measured and logged, nothing is ever cut. The circuits, what each carries now, and the latest of the log. */
+    .watch { font-size: 12.5px; color: var(--text-2); }
+    .watch strong { color: var(--blu-accent-soft); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+    th { color: var(--text-2); font-weight: 500; }
+    .num { font-variant-numeric: tabular-nums; text-align: right; }
+    .log { flex: 1; min-height: 0; overflow: auto; }
+    .log table td { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-heading">
+      <span class="disc" id="disc"></span>
+      <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+    </header>
+    <div class="row"><div class="watch" id="watch"></div><button id="vault" data-action="vault"></button></div>
+    <section class="card"><table id="circuits"></table></section>
+    <section class="card log"><table id="log"></table></section>
+  </main>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="../_shared/app.js"></script>
+  <script>
+    let S = {}, state = {}, bridge = null, data = null;
+    const t = (key) => S[key] ?? key;
+    const rate = (bps) => (bps === null || bps === undefined) ? "—" : `${formatBytes(bps, state)}/s`;
+
+    function render() {
+      $("disc").replaceChildren(icon("shield-check"));
+      $("title").textContent = t("title");
+      $("subtitle").textContent = t("subtitle");
+      setFace($("vault"), "key", t("vault"));
+      if (!data) return;
+      const since = formatDate(data.since, state);
+      $("watch").replaceChildren(el("strong", {}, t(`mode.${data.mode || "none"}`)), " ",
+        data.mode ? t("watch").replace("{since}", since || "—") : t("none"));
+      const head = el("tr", {}, ...["circuit", "in", "out", "peak", "total"].map((k) => el("th", { class: k === "circuit" ? "" : "num" }, t(`col.${k}`))));
+      $("circuits").replaceChildren(head, ...(data.circuits || []).map((c) => el("tr", { dataset: { id: c.id } },
+        el("td", {}, c.name || c.id), el("td", { class: "num" }, rate(c.in_bps)), el("td", { class: "num" }, rate(c.out_bps)),
+        el("td", { class: "num" }, rate(c.peak_out_bps)),
+        el("td", { class: "num" }, `${formatBytes(c.in_bytes, state)} / ${formatBytes(c.out_bytes, state)}`))));
+      const logHead = el("tr", {}, ...["when", "circuit", "in", "out", "note"].map((k) => el("th", { class: k === "in" || k === "out" ? "num" : "" }, t(`log.${k}`))));
+      $("log").replaceChildren(logHead, ...(data.log || []).map((line) => el("tr", {},
+        el("td", {}, formatDate(line.t, state) || ""), el("td", {}, line.circuit || ""),
+        el("td", { class: "num" }, rate(line.in_bps)), el("td", { class: "num" }, rate(line.out_bps)),
+        el("td", {}, line.note || ""))));
+      document.body.dataset.ready = "1";
+    }
+
+    async function refresh() {
+      const next = await askJson(bridge, "circuits");
+      if (changed(data, next)) { data = next; render(); }
+    }
+
+    connectBridge("security", (next) => { state = next; S = next.strings; document.documentElement.lang = next.language; render(); })
+      .then((b) => { bridge = b; $("vault").onclick = () => ask(bridge, "openVault"); refresh(); setInterval(refresh, 5000); });
+  </script>
+</body>
+</html>

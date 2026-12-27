@@ -1,0 +1,58 @@
+{
+ "set": "pc",
+ "title": "Drivers for ordinary PCs, October 2026",
+ "kernel": "7.0.0-30-generic",
+ "key": "keys/bluaos-drivers.der",
+ "drivers": [
+  {
+   "id": "nvidia",
+   "kind": "graphics",
+   "name": "NVIDIA 580.173.02",
+   "vendor": "10de",
+   "classes": ["0300", "0302"],
+   "when": "main-screen",
+   "replaces": ["nouveau", "nova_core", "nova_drm"],
+   "load": ["nvidia", "nvidia_modeset", "nvidia_drm", "nvidia_uvm"],
+   "options": {"nvidia_drm": "modeset=1 fbdev=1"},
+   "variants": [
+    {
+     "id": "open",
+     "dir": "nvidia-open",
+     "second_chip": true,
+     "signed_by": "canonical",
+     "signer": "Canonical Ltd. Kernel Module Signing",
+     "devices_from": {"kind": "nvidia", "path": "/var/tmp/bluaos-drivers/supported-gpus.json", "open": true},
+     "module_files": ["nvidia.ko", "nvidia-modeset.ko", "nvidia-drm.ko", "nvidia-uvm.ko"]
+    },
+    {
+     "id": "closed",
+     "dir": "nvidia-closed",
+     "signed_by": "canonical",
+     "signer": "Canonical Ltd. Kernel Module Signing",
+     "devices_from": {"kind": "nvidia", "path": "/var/tmp/bluaos-drivers/supported-gpus.json", "open": false},
+     "module_files": ["nvidia.ko", "nvidia-modeset.ko", "nvidia-drm.ko", "nvidia-uvm.ko"]
+    }
+   ]
+  },
+  {
+   "id": "wl",
+   "kind": "wifi",
+   "name": "Broadcom 802.11 Linux STA 6.30.223.271",
+   "vendor": "14e4",
+   "classes": ["0280"],
+   "when": "any",
+   "replaces": ["b43", "b43legacy", "brcmsmac", "bcma", "ssb"],
+   "load": ["wl"],
+   "variants": [
+    {
+     "id": "wl",
+     "dir": "wl",
+     "signed_by": "bluaos",
+     "signer": "Blu AOS",
+     "devices_from": {"kind": "list", "path": "pc-wl.ids"},
+     "module_files": ["wl.ko"]
+    }
+   ]
+  }
+ ]
+}

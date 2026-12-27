@@ -1,0 +1,1390 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Settings</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* In the design's language (it has no Settings of its own): the pages listed in a panel at the left, as the
+       File Manager's places and the rail; each page headed by its icon in a disc, its name and what it is for. */
+    .app { display: flex; gap: 12px; height: 100%; padding: 16px; animation: arrive var(--slow) var(--ease) both; }
+    nav { width: 232px; flex: none; padding: 18px 12px; border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--panel-wash, var(--blu-panel)); display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+    nav h1 { font: 500 10.5px/16px var(--font); letter-spacing: 1.2px; text-transform: uppercase; color: #72A6C9; margin: 2px 10px 10px; }
+    html[lang="bn"] nav h1 { letter-spacing: 0; text-transform: none; font-size: 12px; }
+    nav button { justify-content: flex-start; gap: 11px; width: 100%; height: 40px; flex: none; padding: 0 12px; background: transparent;
+      border-color: transparent; border-radius: 7px; color: #B2C9DC; font-size: 13px; font-weight: 400; }
+    nav button .icon { width: 17px; height: 17px; color: #C6DDEC; }
+    nav button:hover:not([disabled]) { background: #0C2940; border-color: transparent; color: var(--blu-text); }
+    nav button[aria-current="page"] { background: linear-gradient(90deg, #0B3B66, #0A2C4E); border-color: #1E6FB0; color: #fff; font-weight: 500;
+      box-shadow: inset 3px 0 0 var(--blu-accent); }
+    nav button[aria-current="page"] .icon { color: #54BEFF; }
+    nav hr { width: calc(100% - 20px); margin: 8px 10px; border: 0; border-top: 1px solid #183248; }
+    main { flex: 1; min-width: 0; overflow-y: auto; padding: 18px 24px 24px; border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--panel-wash, var(--blu-panel)); }
+    section { display: none; max-width: 1180px; flex-direction: column; gap: 14px; }
+    section.on { display: flex; animation: arrive var(--slow) var(--ease) both; }
+    section > .page-heading { margin-bottom: 4px; }
+    section > .page-heading h2 { font-size: 18px; line-height: 24px; letter-spacing: -.01em; }
+    .card { display: flex; flex-direction: column; gap: 16px; }
+    .brain-jobs { display: flex; flex-direction: column; gap: 8px; }
+    .brain-job { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(160px, 1fr) minmax(200px, 1.4fr); gap: 10px;
+      align-items: center; padding: 8px 0; border-bottom: 1px solid #17374D; }
+    .brain-job:last-child { border-bottom: 0; }
+    .brain-job b { display: block; font-size: 13px; font-weight: 500; }
+    .brain-job span { display: block; font-size: 11.5px; color: var(--text-3); }
+    .brain-job select, .brain-job input { width: 100%; }
+    .people { display: flex; flex-direction: column; gap: 8px; }
+    .person { display: grid; grid-template-columns: 1fr 1.3fr 1fr auto; gap: 8px; align-items: center; }
+    .person button { width: 36px; padding: 0; }
+    .lead { display: flex; align-items: center; gap: 14px; }
+    .lead > div { flex: 1; min-width: 0; }
+    .tile { width: 44px; height: 44px; flex: none; border-radius: 13px; display: grid; place-items: center;
+      background: var(--hover); border: 1px solid var(--line); color: var(--text-2); }
+    .tile .icon { width: 20px; height: 20px; }
+    .lead .value { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; }
+    .lead .muted { font-size: 12px; line-height: 17px; }
+    input[type=text], input[type=password] { width: 100%; }
+    .zones { max-height: min(46vh, 420px); overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-s);
+      background: var(--blu-background); }
+    .zones button { display: flex; justify-content: space-between; width: 100%; height: 38px; padding: 0 14px; font-weight: 400;
+      font-size: 12.5px; background: transparent; border: 0; border-bottom: 1px solid #17374D; border-radius: 0; color: var(--text-2); }
+    .zones button:last-child { border-bottom: 0; }
+    .zones button:disabled { opacity: .42; cursor: default; }
+    .zones button:hover:not([disabled]) { background: var(--hover); color: var(--blu-text); }
+    .zones button:active:not([disabled]) { transform: none; background: var(--press); }
+    .zones button:focus-visible { outline-offset: -2px; }
+    .zones button[aria-pressed="true"] { background: #0A2F53; color: var(--blu-text); font-weight: 500; box-shadow: inset 0 0 0 1px #249CF0; }
+    .zones button[aria-pressed="true"] .icon { color: var(--blu-accent-soft); }
+    .zones button .tag { margin-inline-start: auto; margin-inline-end: 10px; font-size: 12px; font-weight: 400; color: var(--text-3); }
+    #tz-none { min-height: 140px; }
+    .choices { display: flex; flex-wrap: wrap; gap: 10px; }
+    .choice { height: 42px; min-width: 150px; padding: 0 14px; justify-content: space-between; font-size: 12.5px; background: #091C2B; border-color: #15334A; }
+    .choice .icon { opacity: 0; transition: opacity var(--fast) var(--ease); }
+    .choice[aria-pressed="true"] { background: #0A2F53; border-color: #249CF0; }
+    .choice[aria-pressed="true"] .icon { opacity: 1; }
+    .dot { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--blu-accent);
+      box-shadow: 0 0 0 6px color-mix(in srgb, var(--blu-accent) 16%, transparent), 0 0 28px color-mix(in srgb, var(--blu-accent) 45%, transparent);
+      transition: background var(--slow) var(--ease), box-shadow var(--slow) var(--ease); }
+    .swatch { width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 2px solid var(--blu-panel);
+      outline: 1px solid var(--line-2); outline-offset: 0; transition: transform var(--fast) var(--ease), outline-color var(--fast) var(--ease), outline-offset var(--fast) var(--ease); }
+    .swatch:hover:not([disabled]) { transform: scale(1.08); border-color: var(--blu-panel); }
+    .swatch[aria-pressed="true"] { outline: 2px solid var(--blu-text); outline-offset: 2px; }
+    .custom { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .custom .row { flex-wrap: nowrap; }
+    .custom input { max-width: 180px; font-family: var(--mono); font-size: 13px; text-transform: uppercase; }
+    .custom input::placeholder { text-transform: none; }
+    .error { font-size: 12.5px; line-height: 18px; color: var(--blu-text); }
+    .error:empty { display: none; }
+
+    /* The parts that are about the machine's connections: a list of things, each with one thing to do. */
+    .things { display: flex; flex-direction: column; border: 1px solid #15334A; border-radius: var(--radius-s);
+      background: #091C2B; overflow: hidden; }
+    .thing { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 7px 14px; border-bottom: 1px solid #17374D;
+      transition: background var(--fast) var(--ease); }
+    .thing:last-child { border-bottom: 0; }
+    .thing:hover { background: #0C2940; }
+    .thing.here { background: #0A2F53; box-shadow: inset 3px 0 0 var(--blu-accent); }
+    .thing > .icon { width: 18px; height: 18px; color: var(--text-2); }
+    .thing .name { flex: 1; min-width: 0; }
+    .thing .name b { display: block; font-weight: 500; font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .thing .name span { display: block; font-size: 11.5px; line-height: 16px; color: var(--text-2); }
+    .thing.here .name b { font-weight: 600; }
+    .unlisted form { display: grid; gap: 8px; padding: 10px 0 2px; }
+    .unlisted form[hidden] { display: none; }
+    .unlisted form input { height: 34px; }
+    .unlisted .row { display: flex; gap: 8px; }
+    .thing > .short { flex: none; min-width: 34px; height: 26px; padding: 0 6px; display: grid; place-items: center; border: 1px solid var(--line-2);
+      border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+    .thing.here > .short { color: var(--blu-text); border-color: var(--blu-text); }
+    .thing button { height: 30px; padding: 0 12px; flex: none; }
+    .thing form { display: flex; gap: 8px; align-items: center; flex: 1 1 100%; padding: 2px 0 6px 30px; }
+    .thing.asking { flex-wrap: wrap; }
+    .thing form input { flex: 1; min-width: 0; height: 32px; }
+    .thing form.both { flex-wrap: wrap; }                 /* a username and a password: a row to themselves, the buttons beneath */
+    .thing form.both input { flex: 1 1 130px; }
+    .bars { display: inline-flex; align-items: flex-end; gap: 2px; width: 18px; height: 16px; flex: none; }
+    .bars i { flex: 1; border-radius: 1px; background: var(--press); }
+    .bars i.lit { background: var(--blu-accent-soft); }
+    .bars i:nth-child(1) { height: 30%; } .bars i:nth-child(2) { height: 53%; } .bars i:nth-child(3) { height: 76%; } .bars i:nth-child(4) { height: 100%; }
+    .quiet { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1px solid #22618E;
+      border-radius: var(--radius-s); color: var(--text-2); font-size: 13.5px; }
+    .quiet .icon { width: 17px; height: 17px; flex: none; }
+    button#hidden-open { border: 0; background: transparent; color: #56C3FF; min-height: 34px; padding: 0 2px; font-weight: 500; }
+    button#hidden-open:hover:not([disabled]) { background: transparent; color: #8AD4FF; text-decoration: underline; }
+    .level { display: flex; align-items: center; gap: 14px; }
+    /* What Blu AOS hears: a live meter for the computer's sound and one for the microphone, each as the sliders above
+       are laid out (the name and its device over the bar, the figure at the bar's end), the bar as the design's
+       progress indicator. */
+    .heard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(44px, auto);
+      grid-template-areas: "name name" "bar out" "note note"; align-items: center; column-gap: 14px; row-gap: 6px; }
+    .heard-name { grid-area: name; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+    .heard-name b { flex: none; font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; }
+    .heard-name span { flex: 1; min-width: 0; font: 11.5px/16px var(--mono); color: var(--text-2); overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap; }
+    .heard-bar { grid-area: bar; position: relative; height: 6px; border-radius: 3px; background: #143046; }
+    .heard-bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; transition: width 100ms linear;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--blu-accent) 75%, #000),
+        color-mix(in srgb, var(--blu-accent) 55%, var(--blu-accent-soft))); }
+    .heard output { grid-area: out; text-align: end; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums;
+      white-space: nowrap; }
+    /* Each ear's noise floor: under it is ignored, so the bar is shaded up to it, the floor a fine line; and its figure
+       under the bar. A microphone that sends only noise has its bar in the warning colour, and says so beneath. */
+    .heard-bar u { position: absolute; inset: 0 auto 0 0; width: 0; z-index: 1; border-radius: 3px 0 0 3px;
+      background: repeating-linear-gradient(-45deg, color-mix(in srgb, #030A12 62%, transparent) 0 2px, transparent 2px 4px); }
+    .heard-bar u::after { content: ""; position: absolute; top: -4px; bottom: -4px; right: -1px; width: 2px;
+      border-radius: 1px; background: #9FB3CF; }
+    .heard-bar u[style*="width: 0"]::after { display: none; }
+    .heard-note { grid-area: note; margin-top: -2px; font-size: 12px; line-height: 16px; color: var(--text-3);
+      font-variant-numeric: tabular-nums; }
+    .heard-note:empty { display: none; }
+    .heard.noisy .heard-bar i { background: color-mix(in srgb, var(--blu-warning) 70%, #000); }
+    #heard-noise { margin-top: -4px; }
+    #heard-noise .icon { color: var(--blu-warning); }
+    .heard.failed .heard-bar { background: transparent;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blu-warning) 40%, transparent); }
+    .heard.failed output, .heard.failed .heard-name span { color: var(--blu-warning); }
+    .heard.failed .heard-name span { font-family: var(--font); white-space: normal; }
+    #card-heard .tile { width: 42px; height: 42px; }
+    /* The nucleus's own row: the same level it shows (after the lift), and by its name a light that flashes on each
+       beat. */
+    .heard-nucleus { padding-top: 12px; border-top: 1px solid #193B51; }
+    .heard-nucleus .heard-bar i { background: linear-gradient(90deg, color-mix(in srgb, var(--blu-accent) 70%, #000),
+        var(--blu-accent-soft)); }
+    .heard-nucleus .heard-name { align-items: center; }
+    .heard-nucleus .heard-name span { font-family: var(--font); }
+    .heard-beat { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #16344D;
+      transition: background 80ms linear, box-shadow 80ms linear; }
+    .heard-beat.on { background: var(--blu-accent-soft); box-shadow: 0 0 6px var(--blu-accent); }
+    .heard-as { padding-top: 12px; border-top: 1px solid #193B51; font-size: 11.5px; line-height: 16px; color: var(--text-3);
+      overflow-wrap: anywhere; }
+    .level output { width: 44px; text-align: end; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+    .option { display: flex; align-items: center; gap: 14px; padding-top: 14px; border-top: 1px solid #193B51; }
+    .card > .option:first-child { padding-top: 0; border-top: 0; }       /* a card that is only the option has no line over it */
+    .option b { font-size: 14px; }
+    .option > div { flex: 1; min-width: 0; }
+    .option b { display: block; font-weight: 500; }
+    .option span { display: block; font-size: 12.5px; line-height: 18px; color: var(--text-2); }
+    /* Updates: what is installed, then the one step there is now (check, download, ready to restart), the last
+       update's outcome, and where updates come from. */
+    .upd-step { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid #193B51; }
+    .upd-line { display: flex; gap: 12px; align-items: flex-start; }
+    .upd-mark { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center;
+      background: color-mix(in srgb, var(--blu-accent) 14%, var(--blu-panel)); border: 1px solid color-mix(in srgb, var(--blu-accent) 36%, var(--blu-hairline));
+      color: var(--blu-accent-soft); }
+    .upd-mark .icon { width: 15px; height: 15px; }
+    .upd-step[data-tone="good"] .upd-mark { color: var(--blu-success); background: color-mix(in srgb, var(--blu-success) 12%, var(--blu-panel));
+      border-color: color-mix(in srgb, var(--blu-success) 40%, transparent); }
+    .upd-step[data-tone="warn"] .upd-mark { color: var(--blu-warning); background: color-mix(in srgb, var(--blu-warning) 12%, var(--blu-panel));
+      border-color: color-mix(in srgb, var(--blu-warning) 40%, transparent); }
+    .upd-step[data-tone="busy"] .upd-mark .icon { animation: upd-turn 1.6s linear infinite; }
+    @keyframes upd-turn { to { transform: rotate(360deg); } }
+    .upd-line b { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }
+    .upd-line > div > span { display: block; font-size: 12.5px; line-height: 18px; color: var(--text-2); max-width: 78ch; }
+    .upd-line > div > span.num { font-variant-numeric: tabular-nums; }
+    .upd-step .bar { margin: 0 0 0 42px; max-width: 420px; }
+    .upd-step .row { margin-left: 42px; }
+    .upd-last { display: flex; gap: 10px; align-items: center; padding: 14px 0 0 42px; border-top: 1px solid #193B51;
+      font-size: 12.5px; line-height: 18px; color: var(--text-2); }
+    .upd-last[hidden] { display: none; }
+    .upd-server { display: flex; gap: 8px; align-items: center; max-width: 460px; }
+    .upd-server input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 13px; }
+    .upd-keeps { font-size: 12.5px; line-height: 18px; color: var(--text-2); max-width: 78ch; margin: 2px 2px 0; }
+    #upd-server-hint { max-width: 78ch; }
+    @media (max-height: 820px) {
+      .app { padding: 12px; gap: 10px; }
+      main { padding: 14px 18px 18px; }
+    }
+    @media (max-width: 720px) {
+      nav { width: 64px; padding: 20px 10px; }
+      nav h1 { display: none; }
+      nav button { justify-content: center; padding: 0; font-size: 0; gap: 0; }
+      main { padding: 22px 20px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <h1 id="title">Settings</h1>
+    <button data-section="network" aria-current="page" id="nav-network"></button>
+    <button data-section="bluetooth" id="nav-bluetooth"></button>
+    <button data-section="sound" id="nav-sound"></button>
+    <button data-section="display" id="nav-display"></button>
+    <hr>
+    <button data-section="timezone" id="nav-timezone"></button>
+    <button data-section="language" id="nav-language"></button>
+    <button data-section="appearance" id="nav-appearance"></button>
+    <button data-section="accounts" id="nav-accounts"></button>
+    <button data-section="brain" id="nav-brain"></button>
+    <button data-section="apps" id="nav-apps"></button>
+    <button data-section="updates" id="nav-updates"></button>
+    <button data-section="about" id="nav-about"></button>
+  </nav>
+  <main>
+    <section id="network" class="on">
+      <h2 id="h-network"></h2>
+      <div class="quiet" id="network-none" hidden></div>
+      <div class="card" id="card-airplane">
+        <div class="lead">
+          <span id="art-airplane"></span>
+          <div><div class="value" id="airplane-title"></div><div class="muted" id="airplane-hint"></div></div>
+          <button class="switch" role="switch" id="sw-airplane" data-control="airplane"></button>
+        </div>
+      </div>
+      <div class="card" id="card-wifi">
+        <div class="lead">
+          <span id="art-wifi"></span>
+          <div><div class="value" id="wifi-title"></div><div class="muted" id="wifi-state"></div></div>
+          <button class="switch" role="switch" id="sw-wifi" data-control="wifi"></button>
+        </div>
+        <div class="option" id="wifi-sign-in" hidden>
+          <div><b id="sign-in-title"></b><span id="sign-in-hint"></span></div>
+          <button id="sign-in-open"></button>
+        </div>
+        <div class="things" id="networks"></div>
+        <div class="quiet" id="wifi-empty" hidden></div>
+        <div class="unlisted" id="wifi-hidden" hidden>
+          <button class="quiet" id="hidden-open"></button>
+          <form id="hidden-form" hidden>
+            <input type="text" id="hidden-name" autocomplete="off" spellcheck="false" maxlength="32">
+            <input type="text" id="hidden-username" autocomplete="off" spellcheck="false">
+            <input type="password" id="hidden-password" autocomplete="off">
+            <div class="row"><button type="submit" id="hidden-join"></button><button type="button" id="hidden-cancel"></button></div>
+          </form>
+        </div>
+        <div class="error" id="wifi-error" role="status"></div>
+      </div>
+      <div class="card" id="card-wired">
+        <div class="lead">
+          <span id="art-wired"></span>
+          <div><div class="value" id="wired-title"></div><div class="muted" id="wired-state"></div></div>
+        </div>
+      </div>
+      <div class="card" id="card-cellular">
+        <div class="lead">
+          <span id="art-cellular"></span>
+          <div><div class="value" id="cellular-title"></div><div class="muted" id="cellular-state"></div></div>
+          <button class="switch" role="switch" id="sw-cellular" data-control="cellular"></button>
+        </div>
+        <div class="option" id="roaming-row">
+          <div><b id="roaming-title"></b><span id="roaming-hint"></span></div>
+          <button class="switch" role="switch" id="sw-roaming"></button>
+        </div>
+        <div class="error" id="cellular-error" role="status"></div>
+      </div>
+    </section>
+    <section id="bluetooth">
+      <h2 id="h-bluetooth"></h2>
+      <div class="quiet" id="bluetooth-missing" hidden></div>
+      <div class="card" id="card-bluetooth">
+        <div class="lead">
+          <span id="art-bluetooth"></span>
+          <div><div class="value" id="bluetooth-title"></div><div class="muted" id="bluetooth-state"></div></div>
+          <button class="switch" role="switch" id="sw-bluetooth" data-control="bluetooth"></button>
+        </div>
+        <div class="things" id="devices"></div>
+        <div class="quiet" id="bluetooth-empty" hidden></div>
+        <div class="error" id="bluetooth-error" role="status"></div>
+      </div>
+      <div class="card" id="card-nearby">
+        <div class="lead">
+          <div><div class="eyebrow" id="nearby-label"></div><div class="muted" id="nearby-hint"></div></div>
+          <button id="scan"></button>
+        </div>
+        <div class="things" id="nearby"></div>
+        <div class="error" id="pair-error" role="status"></div>
+      </div>
+    </section>
+    <section id="sound">
+      <h2 id="h-sound"></h2>
+      <div class="quiet" id="sound-missing" hidden></div>
+      <div class="card" id="card-sound">
+        <div class="lead">
+          <span id="art-sound"></span>
+          <div><div class="value" id="sound-title"></div><div class="muted" id="sound-state"></div></div>
+          <button class="switch" role="switch" id="sw-sound" data-control="sound"></button>
+        </div>
+        <div class="level"><input type="range" id="level-sound" min="0" max="100" step="1"><output id="out-sound"></output></div>
+      </div>
+      <div class="card" id="card-outputs">
+        <div class="eyebrow" id="output-label"></div>
+        <div class="things" id="outputs"></div>
+      </div>
+      <div class="card" id="card-microphone">
+        <div class="lead">
+          <span id="art-microphone"></span>
+          <div><div class="value" id="microphone-title"></div><div class="muted" id="microphone-state"></div></div>
+          <button class="switch" role="switch" id="sw-microphone" data-control="microphone"></button>
+        </div>
+        <div class="level" id="microphone-level"><input type="range" id="level-microphone" min="0" max="100" step="1"><output id="out-microphone"></output></div>
+        <div class="quiet" id="microphone-missing" hidden></div>
+      </div>
+      <div class="card" id="card-inputs">
+        <div class="eyebrow" id="input-label"></div>
+        <div class="things" id="inputs"></div>
+      </div>
+      <div class="card" id="card-heard">
+        <div class="lead">
+          <span class="tile" data-icon="performance"></span>
+          <div><div class="value" id="heard-title"></div><div class="muted" id="heard-sub"></div></div>
+        </div>
+        <div class="heard" id="heard-output"><div class="heard-name"><b></b><span></span></div>
+          <div class="heard-bar"><i></i><u></u></div><output></output><div class="heard-note"></div></div>
+        <div class="heard" id="heard-input"><div class="heard-name"><b></b><span></span></div>
+          <div class="heard-bar"><i></i><u></u></div><output></output><div class="heard-note"></div></div>
+        <div class="quiet" id="heard-noise" role="status" hidden></div>
+        <div class="heard heard-nucleus" id="heard-nucleus"><div class="heard-name"><b></b><em class="heard-beat"></em>
+          <span></span></div><div class="heard-bar"><i></i></div><output></output><div class="heard-note"></div></div>
+        <div class="heard-as" id="heard-as"></div>
+      </div>
+    </section>
+    <section id="display">
+      <h2 id="h-display"></h2>
+      <div class="card">
+        <div class="lead">
+          <span class="tile" data-icon="display"></span>
+          <div><div class="eyebrow" id="resolution-label"></div><div class="value" id="resolution-current"></div></div>
+        </div>
+        <div class="zones" id="resolutions"></div>
+        <div class="quiet" id="resolution-fixed" hidden></div>
+        <div class="error" id="resolution-error" role="status"></div>
+      </div>
+      <div class="card" id="card-scale">
+        <div class="lead">
+          <span class="tile" data-icon="display"></span>
+          <div><div class="eyebrow" id="scale-label"></div><div class="value" id="scale-current"></div>
+            <div class="muted" id="scale-hint"></div></div>
+        </div>
+        <div class="zones" id="scales"></div>
+        <div class="option" id="scale-pending" hidden>
+          <div><b id="scale-pending-title"></b><span id="scale-pending-hint"></span></div>
+          <button id="scale-restart"></button>
+        </div>
+        <div class="error" id="scale-error" role="status"></div>
+      </div>
+      <div class="card" id="card-second">
+        <div class="eyebrow" id="connect-title"></div>
+        <div class="zones" id="connect-modes"></div>
+        <div class="muted" id="connect-hint"></div>
+        <div class="eyebrow" id="current-title"></div>
+        <div class="value" id="current-name"></div>
+        <div class="zones" id="second-modes"></div>
+        <div id="side-row" hidden>
+          <div class="eyebrow" id="side-title"></div>
+          <div class="zones" id="sides"></div>
+          <div class="muted" id="side-hint"></div>
+        </div>
+        <div class="muted" id="second-hint"></div>
+        <div class="error" id="second-error" role="status"></div>
+      </div>
+      <div class="card" id="card-screens">
+        <div class="eyebrow" id="screens-label"></div>
+        <div class="things" id="screens"></div>
+        <div class="quiet" id="screens-extra" hidden></div>
+        <div class="error" id="screens-error" role="status"></div>
+      </div>
+      <div class="card" id="card-brightness">
+        <div class="lead">
+          <span id="art-brightness"></span>
+          <div><div class="value" id="brightness-title"></div><div class="muted" id="brightness-state"></div></div>
+        </div>
+        <div class="level"><input type="range" id="level-brightness" min="5" max="100" step="1"><output id="out-brightness"></output></div>
+        <div class="option">
+          <div><b id="dim-title"></b><span id="dim-hint"></span></div>
+          <button class="switch" role="switch" id="sw-dim"></button>
+        </div>
+      </div>
+    </section>
+    <section id="timezone">
+      <h2 id="h-timezone"></h2>
+      <div class="card">
+        <div class="lead">
+          <span class="tile" data-icon="clock"></span>
+          <div><div class="eyebrow" id="tz-current-label"></div><div class="value" id="tz-current"></div></div>
+        </div>
+        <input type="text" id="tz-search" autocomplete="off" spellcheck="false">
+        <div class="zones" id="tz-list"></div>
+        <div class="empty" id="tz-none" hidden></div>
+      </div>
+    </section>
+    <section id="language">
+      <h2 id="h-language"></h2>
+      <div class="card"><div class="choices" id="languages"></div></div>
+      <div class="card" id="card-keyboard">
+        <div class="lead">
+          <span class="tile" data-icon="language"></span>
+          <div><div class="eyebrow" id="keyboard-label"></div><div class="value" id="keyboard-current"></div>
+            <div class="muted" id="keyboard-hint"></div><div class="muted" id="keyboard-avro" hidden></div></div>
+        </div>
+        <div class="things" id="layouts"></div>
+        <div class="quiet" id="keyboard-unavailable" hidden></div>
+        <div class="error" id="keyboard-error" role="status"></div>
+      </div>
+    </section>
+    <section id="appearance">
+      <h2 id="h-appearance"></h2>
+      <div class="card">
+        <div class="lead"><span class="dot"></span><div><div class="value" id="accent-label"></div><div class="muted" id="accent-hint"></div></div></div>
+        <div class="choices" id="swatches"></div>
+        <div class="custom">
+          <div class="eyebrow" id="custom-label"></div>
+          <div class="row">
+            <input type="text" id="accent-hex" maxlength="7" placeholder="#RRGGBB" autocomplete="off" spellcheck="false">
+            <button id="accent-apply"></button>
+          </div>
+          <div class="error" id="accent-error" role="status"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="option" id="motion-option">
+          <div><b id="motion-title"></b><span id="motion-hint"></span></div>
+          <button class="switch" id="motion-switch" role="switch" aria-checked="false"></button>
+        </div>
+      </div>
+    </section>
+    <section id="accounts">
+      <h2 id="h-accounts"></h2>
+      <div class="note" id="acc-vault" hidden></div>
+      <div class="card" id="acc-admin">
+        <div class="option"><div><b id="acc-admin-title"></b><span id="acc-admin-hint"></span></div></div>
+        <form class="acc-row" id="acc-admin-form">
+          <input type="text" id="acc-admin-name" autocomplete="off" spellcheck="false" aria-labelledby="acc-admin-title">
+          <button type="submit" id="acc-admin-save"></button>
+        </form>
+        <div class="error" id="acc-admin-error"></div>
+      </div>
+      <div id="acc-list"></div>
+      <div id="acc-people-box"></div>
+    </section>
+    <section id="brain">
+      <h2 id="h-brain"></h2>
+      <div class="note" id="brain-note" hidden></div>
+      <form class="card" id="brain-key-form">
+        <div class="option"><div><b id="brain-key-title"></b><span id="brain-key-hint"></span></div>
+          <span id="brain-key-state"></span></div>
+        <div class="acc-row">
+          <input type="password" id="brain-key" autocomplete="new-password" spellcheck="false" aria-labelledby="brain-key-title">
+          <button type="submit" class="primary" id="brain-key-save"></button>
+          <button type="button" id="brain-key-check"></button>
+          <button type="button" id="brain-key-remove"></button>
+        </div>
+        <div class="error" id="brain-key-error" aria-live="polite"></div>
+      </form>
+      <form class="card" id="brain-jobs-form">
+        <div class="option"><div><b id="brain-jobs-title"></b><span id="brain-jobs-hint"></span></div></div>
+        <div id="brain-jobs" class="brain-jobs"></div>
+        <datalist id="brain-models"></datalist>
+        <datalist id="brain-models-speech"></datalist>
+        <div class="acc-actions"><button type="submit" class="primary" id="brain-jobs-save"></button></div>
+        <div class="error" id="brain-jobs-error" aria-live="polite"></div>
+      </form>
+      <div class="card">
+        <div class="option"><div><b id="brain-mail-title"></b><span id="brain-mail-hint"></span></div></div>
+        <div class="choices" id="brain-mail"></div>
+      </div>
+    </section>
+    <section id="apps">
+      <h2 id="h-apps"></h2>
+      <div class="card">
+        <div class="option"><div><b id="apps-server-title"></b><span id="apps-server-hint"></span></div></div>
+        <form class="upd-server" id="apps-server-form">
+          <input type="text" id="apps-server" spellcheck="false" autocomplete="off" aria-labelledby="apps-server-title">
+          <button type="submit" id="apps-server-save"></button>
+          <button type="button" id="apps-server-check"></button>
+        </form>
+        <div class="error" id="apps-server-error"></div>
+      </div>
+      <div id="apps-list"></div>
+    </section>
+    <section id="updates">
+      <h2 id="h-updates"></h2>
+      <div class="card" id="upd-card">
+        <div class="lead">
+          <span class="tile" data-icon="shield-check"></span>
+          <div><div class="eyebrow" id="upd-installed-label"></div><div class="value" id="upd-installed"></div>
+            <div class="muted" id="upd-build"></div></div>
+        </div>
+        <div class="upd-step" id="upd-step" aria-live="polite">
+          <div class="upd-line"><span class="upd-mark" id="upd-mark"></span>
+            <div><b id="upd-title"></b><span id="upd-body"></span></div></div>
+          <div class="bar" id="upd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden><div id="upd-fill"></div></div>
+          <div class="row"><button id="upd-go" hidden></button><button id="upd-cancel" hidden></button></div>
+        </div>
+        <div class="upd-last" id="upd-last" hidden><span class="badge" id="upd-last-badge"></span><span id="upd-last-text"></span></div>
+      </div>
+      <div class="card">
+        <div class="option"><div><b id="upd-server-title"></b><span id="upd-server-hint"></span></div></div>
+        <form class="upd-server" id="upd-server-form">
+          <input type="text" id="upd-server" spellcheck="false" autocomplete="off" aria-labelledby="upd-server-title">
+          <button type="submit" id="upd-server-save"></button>
+        </form>
+        <div class="error" id="upd-server-error"></div>
+      </div>
+      <p class="upd-keeps" id="upd-keeps"></p>
+    </section>
+    <section id="about">
+      <h2 id="h-about"></h2>
+      <div class="card"><dl id="about-list"></dl></div>
+      <div class="card" id="card-credits">
+        <div class="option"><div><b id="credits-title"></b><span id="credits-owner"></span></div></div>
+        <dl id="credits-list"></dl>
+        <span class="muted" id="credits-copyright"></span>
+        <div class="option"><div><b id="parts-title"></b><span id="parts-hint"></span></div></div>
+        <dl id="parts-list"></dl>
+      </div>
+      <div class="card" id="card-reserved">
+        <div class="lead">
+          <span class="tile" data-icon="shield"></span>
+          <div><div class="eyebrow" id="reserved-label"></div><div class="value" id="reserved-size"></div>
+            <div class="muted" id="reserved-state"></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="../_shared/app.js"></script>
+<script src="../_shared/accounts.js"></script>
+<script>
+  let bridge, S = {}, state = {}, zones = [], asking = "", dragging = "";
+  const t = (k) => S[k] ?? k;
+  const SECTIONS = ["network", "bluetooth", "sound", "display", "timezone", "language", "appearance", "accounts", "brain", "apps", "updates", "about"];
+  const SECTION_ICONS = { network: "network", bluetooth: "bluetooth", sound: "sound", display: "display",
+    timezone: "clock", language: "language", appearance: "appearance", accounts: "users", brain: "model", apps: "grid", updates: "updates", about: "info" };
+  const DEVICE_ICONS = { keyboard: "device", mouse: "device", audio: "sound", phone: "device" };
+
+  function show(section) {
+    if (!SECTIONS.includes(section)) return;
+    document.querySelectorAll("section").forEach((s) => s.classList.toggle("on", s.id === section));
+    document.querySelectorAll("nav button").forEach((b) => {
+      if (b.dataset.section === section) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+    if (section === "about") renderAbout();
+    if (section === "accounts" && bridge) readAccounts();
+    if (section === "apps" && bridge) readApps();
+    if (section === "brain" && bridge) readBrain();
+    if (bridge) bridge.watchUpdates(section === "updates");
+    if (bridge && bridge.watchSound) bridge.watchSound(section === "sound");
+  }
+
+  const control = (id) => (state.connectivity?.controls ?? []).find((c) => c.id === id) ?? { id, available: false, on: false };
+  const tone = (id) => (state.tones ?? {})[id] ?? "";
+  const percent = (level) => {
+    const text = Math.round((level ?? 0) * 100) + "%";
+    return state.language === "bn" ? text.replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]) : text;
+  };
+
+  // A switch shows whether its control is on, in that control's colour; it is dead for a control the machine lacks.
+  function setSwitch(node, on, id, enabled = true) {
+    node.setAttribute("aria-checked", String(Boolean(on)));
+    node.disabled = !enabled;
+    if (id) node.style.setProperty("--tone", tone(id));
+  }
+
+  // The drawn icon at the head of a card: quiet while its control is off.
+  function setArt(id, on, drawing = id) {
+    const box = $("art-" + id);
+    if (box.dataset.shown === drawing + on) return;
+    box.dataset.shown = drawing + on;
+    box.replaceChildren(art(drawing, 42, on));
+  }
+
+  // What went wrong, in words: the error's own if it has some, else that it did not work.
+  const said = (code) => t("error." + code in S ? "error." + code : "error.failed");
+
+  async function act(method, errorNode, ...args) {
+    const result = JSON.parse(await ask(bridge, method, ...args));
+    if (errorNode) errorNode.textContent = result.ok ? "" : said(result.error);
+    return result;
+  }
+
+  function renderText() {
+    document.documentElement.lang = state.language;
+    document.title = t("title");
+    $("title").textContent = t("title");
+    for (const id of SECTIONS) {
+      setFace($("nav-" + id), SECTION_ICONS[id], t(id));
+      $("nav-" + id).title = t(id);
+      $("h-" + id).textContent = t(id);
+    }
+    $("airplane-title").textContent = t("airplane");
+    $("airplane-hint").textContent = t("airplane.hint");
+    $("wifi-title").textContent = t("wifi");
+    $("cellular-title").textContent = t("cellular");
+    $("roaming-title").textContent = t("cellular.roaming");
+    $("roaming-hint").textContent = t("cellular.roaming.hint");
+    $("wired-title").textContent = t("wired");
+    $("bluetooth-title").textContent = t("bluetooth");
+    $("nearby-label").textContent = t("bluetooth.nearby");
+    $("sound-title").textContent = t("sound.volume");
+    $("output-label").textContent = t("sound.output");
+    $("microphone-title").textContent = t("microphone");
+    $("input-label").textContent = t("microphone.input");
+    $("resolution-label").textContent = t("display.resolution");
+    $("brightness-title").textContent = t("display.brightness");
+    $("dim-title").textContent = t("display.dim");
+    $("dim-hint").textContent = t("display.dim.hint");
+    $("tz-current-label").textContent = t("timezone.current");
+    $("tz-search").placeholder = t("timezone.search");
+    $("tz-none").replaceChildren(el("span", { class: "empty-icon" }, icon("search")), el("span", { class: "empty-text" }, t("timezone.none")));
+    $("motion-title").textContent = t("motion");
+    $("motion-hint").textContent = t("motion.hint");
+    $("accent-label").textContent = t("accent");
+    $("accent-hint").textContent = t("accent.hint");
+    $("custom-label").textContent = t("accent.custom");
+    $("accent-apply").textContent = t("accent.apply");
+  }
+
+  function quiet(node, iconName, text) {
+    node.replaceChildren(icon(iconName), el("span", {}, text));
+  }
+
+  function bars(strength) {
+    const lit = Math.max(1, Math.round((strength ?? 0) * 4));
+    return el("span", { class: "bars" }, ...[1, 2, 3, 4].map((n) => el("i", { class: n <= lit ? "lit" : "" })));
+  }
+
+  function renderNetwork() {
+    const link = state.connectivity;
+    if (!link) return;
+    const airplane = control("airplane"), wifi = control("wifi"), cellular = control("cellular"), wired = control("wired");
+    // A card for what the machine has, and no card for what it has not; with none of them, a line saying so.
+    $("card-airplane").hidden = !airplane.available;
+    $("card-wifi").hidden = !wifi.available;
+    $("card-wired").hidden = !wired.available;
+    $("card-cellular").hidden = !cellular.available;
+    $("network-none").hidden = airplane.available || wifi.available || cellular.available || wired.available;
+    // The wired network has no switch: a cable connects by itself when it is plugged in.
+    setArt("wired", wired.on);
+    $("wired-state").textContent = !wired.on ? t("wired.unplugged")
+      : wired.detail ? t("wired.connected_at").replace("{speed}", wired.detail) : t("wired.connected");
+    quiet($("network-none"), "network", t("network.none"));
+    setArt("airplane", airplane.on);
+    setSwitch($("sw-airplane"), airplane.on, "airplane", airplane.available);
+
+    // Wi-Fi that something else runs is shown as it is: no switch that works, no list to choose from, and why.
+    const elsewhere = wifi.available && !wifi.can_change;
+    setArt("wifi", wifi.on);
+    setSwitch($("sw-wifi"), wifi.on, "wifi", wifi.available && !elsewhere);
+    const joining = link.joining ?? { network: "", error: "" };
+    $("wifi-state").textContent = !wifi.on ? t("off") : joining.network ? t("wifi.joining")
+      : wifi.detail ? t(wifi.sign_in ? "wifi.sign_in.state" : "wifi.connected").replace("{name}", wifi.detail)
+      : elsewhere ? t("on") : t("wifi.searching");
+    // Connected is not through: a network that wants signing in to says so, with the way to its page.
+    $("wifi-sign-in").hidden = !wifi.sign_in;
+    $("sign-in-title").textContent = t("wifi.sign_in");
+    $("sign-in-hint").textContent = t("wifi.sign_in.hint");
+    $("sign-in-open").textContent = t("wifi.sign_in.open");
+    // A network that does not announce its name is joined by typing it.
+    $("wifi-hidden").hidden = !wifi.on || elsewhere;
+    $("hidden-open").textContent = t("wifi.hidden");
+    $("hidden-name").placeholder = t("wifi.hidden.name");
+    $("hidden-username").placeholder = t("wifi.hidden.username");
+    $("hidden-password").placeholder = t("wifi.hidden.password");
+    $("hidden-join").textContent = t("wifi.join");
+    $("hidden-cancel").textContent = t("cancel");
+    if (joining.error) $("wifi-error").textContent = said(joining.error);
+    else if (joining.network) $("wifi-error").textContent = "";
+    const list = $("networks");
+    list.hidden = !wifi.on || !link.networks.length;
+    $("wifi-empty").hidden = !list.hidden;
+    if (elsewhere) quiet($("wifi-empty"), "info", t("wifi.elsewhere"));
+    else quiet($("wifi-empty"), "network", wifi.on ? t("wifi.none") : t("wifi.empty"));
+    list.replaceChildren(...link.networks.map((n) => {
+      const row = el("div", { class: "thing" + (n.connected ? " here" : "") + (asking === n.id ? " asking" : ""), dataset: { id: n.id } },
+        bars(n.strength),
+        el("div", { class: "name" }, el("b", {}, n.name),
+          el("span", {}, (n.connected ? t("wifi.joined") : n.enterprise ? t("wifi.enterprise") : n.secured ? t("wifi.secured") : t("wifi.open"))
+            + " · " + t("wifi.signal").replace("{percent}", percent(n.strength)))),
+        n.secured ? icon("lock") : null,
+        n.connected ? el("button", { class: "leave", onclick: () => act("leaveNetwork", $("wifi-error"), n.id) }, t("wifi.leave"))
+          : joining.network === n.id ? mark(t("wifi.joining"))
+          : el("button", { class: "join", ...(joining.network ? { disabled: "" } : {}), onclick: () => join(n) }, t("wifi.join")));
+      if (asking === n.id) {
+        // A network that asks for a username gets a box for it; the question is otherwise the same.
+        const name = n.enterprise ? el("input", { type: "text", class: "username", placeholder: t("wifi.username"), autocomplete: "off", spellcheck: "false" }) : null;
+        const input = el("input", { type: "password", placeholder: t("wifi.password"), autocomplete: "off" });
+        const form = el("form", { class: name ? "both" : "", onsubmit: (e) => { e.preventDefault(); join(n, input.value, name ? name.value : ""); } },
+          name, input, el("button", { type: "submit" }, t("wifi.join")),
+          el("button", { type: "button", onclick: () => { asking = ""; renderNetwork(); } }, t("cancel")));
+        row.append(form);
+        setTimeout(() => (name ?? input).focus(), 0);
+      }
+      return row;
+    }));
+
+    setArt("cellular", cellular.on);
+    setSwitch($("sw-cellular"), cellular.on, "cellular", cellular.available);
+    $("cellular-state").textContent = !cellular.available ? t("cellular.none") : !cellular.on ? t("off") : cellular.detail || t("on");
+    $("roaming-row").hidden = !cellular.available;
+    setSwitch($("sw-roaming"), link.roaming, "cellular", cellular.available && cellular.on);
+  }
+
+  async function join(network, password = "", username = "") {
+    if (network.secured && !network.known && !password && asking !== network.id) {
+      asking = network.id;
+      $("wifi-error").textContent = "";
+      renderNetwork();
+      return;
+    }
+    const result = network.enterprise && !network.known
+      ? await act("joinNetworkAs", $("wifi-error"), network.id, username, password)
+      : await act("joinNetwork", $("wifi-error"), network.id, password);
+    if (result.ok) {          // the news of the join reached the list before this answer did: put the question away now
+      asking = "";
+      renderNetwork();
+    }
+  }
+
+  function renderBluetooth() {
+    const link = state.connectivity;
+    if (!link) return;
+    const bluetooth = control("bluetooth");
+    $("card-bluetooth").hidden = !bluetooth.available;
+    $("bluetooth-missing").hidden = bluetooth.available;
+    quiet($("bluetooth-missing"), "bluetooth", t("bluetooth.missing"));
+    setArt("bluetooth", bluetooth.on);
+    setSwitch($("sw-bluetooth"), bluetooth.on, "bluetooth", bluetooth.available);
+    $("bluetooth-state").textContent = !bluetooth.on ? t("off") : bluetooth.detail ? t("bluetooth.connected_to").replace("{name}", bluetooth.detail) : t("on");
+    const list = $("devices");
+    list.hidden = !bluetooth.on || !link.devices.length;
+    $("bluetooth-empty").hidden = !list.hidden;
+    quiet($("bluetooth-empty"), "bluetooth", bluetooth.on ? t("bluetooth.none") : t("bluetooth.empty"));
+    list.replaceChildren(...link.devices.map((d) => el("div", { class: "thing" + (d.connected ? " here" : ""), dataset: { id: d.id } },
+      icon(DEVICE_ICONS[d.kind] ?? "device"),
+      el("div", { class: "name" }, el("b", {}, d.name), el("span", {}, d.connected ? t("bluetooth.connected") : t("bluetooth.not_connected"))),
+      el("button", { onclick: () => act("setDevice", $("bluetooth-error"), d.id, !d.connected) }, d.connected ? t("bluetooth.disconnect") : t("bluetooth.connect")),
+      el("button", { class: "forget", onclick: () => act("forgetDevice", $("bluetooth-error"), d.id) }, t("bluetooth.forget")))));
+
+    // Devices nearby that this machine is not paired with yet: looked for when asked, for a little while.
+    const pairing = link.pairing ?? { device: "", error: "" };
+    $("card-nearby").hidden = !bluetooth.available || !bluetooth.on;
+    $("nearby-hint").textContent = link.scanning ? t("bluetooth.scanning") : t("bluetooth.nearby.hint");
+    $("scan").textContent = link.scanning ? t("bluetooth.scan.stop") : t("bluetooth.scan");
+    $("scan").onclick = () => act("scanDevices", $("pair-error"), !link.scanning);
+    if (pairing.error) $("pair-error").textContent = said(pairing.error);
+    else if (pairing.device || link.scanning) $("pair-error").textContent = "";
+    $("nearby").hidden = !link.nearby.length;
+    $("nearby").replaceChildren(...link.nearby.map((d) => el("div", { class: "thing", dataset: { id: d.id } },
+      d.strength == null ? icon(DEVICE_ICONS[d.kind] ?? "device") : bars(d.strength),
+      el("div", { class: "name" }, el("b", {}, d.name || t("bluetooth.unnamed").replace("{address}", (d.id || "").slice(-8))),
+        el("span", {}, t("bluetooth.kind." + (d.kind in DEVICE_ICONS ? d.kind : "device")))),
+      pairing.device === d.id ? mark(t("bluetooth.pairing"))
+        : el("button", { class: "pair", ...(pairing.device ? { disabled: "" } : {}), onclick: () => pair(d) }, t("bluetooth.pair")))));
+  }
+
+  async function pair(device) {
+    const result = await act("pairDevice", null, device.id);
+    // How it went may have reached the list before this answer did: say what the list says, or why it was not even tried.
+    if (result.ok) renderBluetooth();
+    else $("pair-error").textContent = said(result.error);
+  }
+
+  function setLevel(id, level, lowest = 0) {
+    const input = $("level-" + id), value = Math.max(Math.round((level ?? 0) * 100), lowest);
+    if (dragging !== id) input.value = value;
+    input.style.setProperty("--tone", tone(id));
+    input.style.setProperty("--at", ((input.value - input.min) / (input.max - input.min)) * 100 + "%");
+    $("out-" + id).textContent = percent(input.value / 100);
+  }
+
+  function renderSound() {
+    const link = state.connectivity;
+    if (!link) return;
+    const sound = control("sound");
+    $("card-sound").hidden = $("card-outputs").hidden = !sound.available;
+    $("sound-missing").hidden = sound.available;
+    quiet($("sound-missing"), "sound", t("sound.missing"));
+    $("card-outputs").hidden = !sound.available || link.outputs.length < 2;      // one output is not a choice
+    setArt("sound", sound.on);
+    setSwitch($("sw-sound"), sound.on, "sound", sound.available);
+    $("sound-state").textContent = sound.on ? percent(sound.level) : t("sound.muted");
+    $("level-sound").disabled = !sound.available;
+    setLevel("sound", sound.level);
+    $("outputs").replaceChildren(...link.outputs.map((o) => el("div", { class: "thing" + (o.active ? " here" : ""), dataset: { id: o.id } },
+      icon("sound"), el("div", { class: "name" }, el("b", {}, o.name)),
+      o.active ? icon("check") : el("button", { onclick: () => act("chooseOutput", null, o.id) }, t("sound.use")))));
+
+    // The microphone is always shown: a machine with nothing to hear through says so, here as in the status area.
+    const microphone = control("microphone"), none = Boolean(microphone.missing);
+    $("card-microphone").hidden = !microphone.available && !none;
+    setArt("microphone", microphone.on, none ? "microphone-none" : "microphone");
+    setSwitch($("sw-microphone"), microphone.on, "microphone", microphone.available && !none);
+    $("microphone-state").textContent = none ? t("microphone.none") : !microphone.on ? t("microphone.off")
+      : microphone.detail ? t("microphone.on").replace("{name}", microphone.detail) : t("on");
+    $("microphone-level").hidden = none || microphone.level == null;
+    $("microphone-missing").hidden = !none;
+    quiet($("microphone-missing"), "info", t("microphone.none.hint"));
+    $("level-microphone").disabled = none;
+    setLevel("microphone", microphone.level);
+    $("card-inputs").hidden = none || link.inputs.length < 2;                     // one input is not a choice
+    $("inputs").replaceChildren(...link.inputs.map((i) => el("div", { class: "thing" + (i.active ? " here" : ""), dataset: { id: i.id } },
+      icon("voice"), el("div", { class: "name" }, el("b", {}, i.name), el("span", {}, t("microphone.kind." + i.kind))),
+      i.active ? icon("check") : el("button", { onclick: () => act("chooseInput", null, i.id) }, t("sound.use")))));
+  }
+
+  // What Blu AOS hears, live (the sound process's ears: bluaos/sound.py): how loud, through what, as whom. Only levels.
+  let heard = { listening: false, levels: {} };
+  const HEARD_FLOOR = -70;
+  // A level in dBFS as it is written: "−38 dB", in the language's digits.
+  const decibels = (db) => (Math.round(db) < 0 ? "\u2212" : "") + fill("sound.heard.db", { n: Math.abs(Math.round(db)) });
+  const along = (db) => Math.min(Math.max((db - HEARD_FLOOR) / -HEARD_FLOOR, 0), 1) * 100 + "%";
+  function renderHeard() {
+    $("heard-title").textContent = t("sound.heard.title");
+    $("heard-sub").textContent = t("sound.heard.sub");
+    for (const key of ["output", "input"]) {
+      const row = $("heard-" + key), ear = heard[key], db = (heard.levels ?? {})[key === "output" ? "out" : "in"];
+      // The microphone's switch is off: nothing hears it, and that is all there is to say of it.
+      const state = key === "input" && heard.microphone === false && ear ? "switched-off"
+        : !ear ? (key === "input" && heard.listening ? "none" : "off") : ear.state;
+      row.classList.toggle("failed", state === "failed");
+      row.classList.toggle("noisy", state === "on" && Boolean(ear.noise));
+      row.querySelector("b").textContent = t("sound.heard." + key);
+      const named = row.querySelector(".heard-name span");
+      named.textContent = state === "failed" ? t("sound.heard.failed").replace("{reason}", ear.error)
+        : state === "none" ? t("sound.heard.none") : state === "switched-off" ? t("sound.heard.mic.off")
+        : ear?.device || (key === "output" ? heard.default_output : heard.default_input) || "";
+      named.title = named.textContent;                       // a device's whole name, where it is cut short
+      const on = state === "on" && typeof db === "number";
+      row.querySelector(".heard-bar i").style.width = on ? along(db) : "0";
+      const floor = state === "on" && typeof ear.floor === "number" ? ear.floor : null;
+      row.querySelector(".heard-bar u").style.width = floor === null ? "0" : along(floor);
+      row.querySelector(".heard-note").textContent = floor === null ? "" : t("sound.heard.floor").replace("{db}", decibels(floor));
+      row.querySelector("output").textContent = on ? (db <= HEARD_FLOOR ? t("sound.heard.silent") : decibels(db))
+        : state === "opening" ? t("sound.heard.opening") : state === "on" ? t("sound.heard.silent")
+        : ["none", "failed", "switched-off"].includes(state) ? "" : t("sound.heard.off");
+    }
+    const noisy = heard.microphone !== false && heard.input?.state === "on" && Boolean(heard.input.noise);
+    $("heard-noise").hidden = !noisy;
+    if (noisy) quiet($("heard-noise"), "warning", t("sound.heard.noise") + ". " + t("sound.heard.noise.hint"));
+    // The user's and the server's names are as the machine has them: their digits are not Bangla's.
+    // The nucleus's row: the very level it is drawing with, how much quiet sound is lifted (when it is), the beat light.
+    const nucleusRow = $("heard-nucleus"), given = heard.nucleus ?? { level: 0, gain: 1, beat: false };
+    nucleusRow.querySelector("b").textContent = t("sound.heard.nucleus");
+    const lifted = Math.round((given.gain ?? 1) * 10) / 10;
+    nucleusRow.querySelector(".heard-name span").textContent = heard.listening && lifted > 1
+      ? fill("sound.heard.nucleus.gain", { gain: lifted.toFixed(1) }) : "";
+    nucleusRow.querySelector(".heard-bar i").style.width = heard.listening ? Math.round((given.level ?? 0) * 100) + "%" : "0";
+    nucleusRow.querySelector(".heard-beat").classList.toggle("on", Boolean(heard.listening && given.beat));
+    nucleusRow.querySelector("output").textContent = heard.listening ? percent(given.level ?? 0) : t("sound.heard.off");
+    // How it is drawn on this machine: sixty frames a second while it moves. While this page is open the nucleus is
+    // under its window and nothing of it is drawn, so what it drew the last whole second it moved is said.
+    nucleusRow.querySelector(".heard-note").textContent = given.moving && given.frames
+      ? fill("sound.heard.frames", { n: given.frames })
+      : given.moving_frames ? fill("sound.heard.frames.moving", { n: given.moving_frames })
+      : given.frames ? t("sound.heard.frames.still") : "";
+    $("heard-as").textContent = heard.user ? t(heard.server ? "sound.heard.as" : "sound.heard.as.user")
+      .replace("{user}", heard.user).replace("{server}", heard.server ?? "") : "";
+  }
+
+  function renderDisplay() {
+    const screen = state.display, brightness = control("brightness");
+    if (screen) {
+      $("resolution-current").textContent = screen.current || t("about.unknown");
+      const list = $("resolutions");
+      list.hidden = !screen.can_change;
+      $("resolution-fixed").hidden = screen.can_change;
+      quiet($("resolution-fixed"), "info", t("display.fixed"));
+      list.replaceChildren(...screen.sizes.map((size) => el("button", { dataset: { id: size.id }, "aria-pressed": String(size.current),
+        onclick: () => act("setResolution", $("resolution-error"), size.id) },
+        size.label, size.native ? el("span", { class: "tag" }, t("display.native")) : null, size.current ? icon("check") : null)));
+    }
+    if (screen) { renderScale(screen.scale); renderScreens(screen); }
+    $("card-brightness").hidden = !brightness.available;       // a screen with no backlight to reach has no brightness to set
+    setArt("brightness", brightness.on);
+    $("brightness-state").textContent = !brightness.available ? t("display.brightness.none") : brightness.on ? percent(brightness.level) : t("display.dimmed");
+    $("level-brightness").disabled = !brightness.available;
+    setLevel("brightness", brightness.level, 5);
+    setSwitch($("sw-dim"), !brightness.on, "brightness", brightness.available);
+  }
+
+  // How large everything is drawn. Qt takes it only as the shell starts, so a new choice waits for that.
+  function renderScale(scale) {
+    const times = (factor) => digits(Math.round(factor * 100) + "%");
+    $("card-scale").hidden = scale.choices.length < 3 && scale.now === 1;     // a screen with no room to scale has nothing to choose
+    $("scale-label").textContent = t("display.scale");
+    $("scale-current").textContent = times(scale.now);
+    $("scale-hint").textContent = t("display.scale.hint");
+    $("scales").replaceChildren(...scale.choices.map((id) => el("button", { dataset: { id }, "aria-pressed": String(id === scale.chosen),
+      onclick: () => act("setScale", $("scale-error"), id) },
+      id === "auto" ? t("display.scale.auto").replace("{percent}", times(scale.auto)) : times(Number(id)),
+      id === scale.chosen ? icon("check") : null)));
+    $("scale-pending").hidden = !scale.pending;
+    $("scale-pending-title").textContent = t("display.scale.pending");
+    $("scale-pending-hint").textContent = scale.can_restart ? t("display.scale.pending.hint") : "";
+    $("scale-restart").hidden = !scale.can_restart;
+    $("scale-restart").textContent = t("display.scale.restart");
+  }
+
+  // Two screens at most: the main one, and a second that shows the same picture, has room of its own, is off,
+  // or is the only one in use. What a newly connected one is for, and what the one connected now is for, are
+  // always here; the second is greyed out until there is a second screen to use.
+  function renderScreens(screen) {
+    const name = { main: t("display.mode.main"), duplicate: t("display.mode.duplicate"), extend: t("display.mode.extend"), second: t("display.mode.second") };
+    const choice = (list, chosen, call, label, enabled = true) => list.map((id) => el("button", { dataset: { id }, "aria-pressed": String(id === chosen),
+      ...(enabled ? {} : { disabled: "" }), onclick: () => act(call, $("second-error"), id) }, label(id), id === chosen ? icon("check") : null));
+    $("connect-title").textContent = t("display.connect");
+    $("connect-hint").textContent = t("display.connect.hint");
+    $("connect-modes").replaceChildren(...choice(screen.connect_choices ?? [], screen.on_connect, "setScreenOnConnect",
+      (id) => id === "last" ? t("display.connect.last") : name[id]));
+    $("current-title").textContent = t("display.current");
+    $("current-name").textContent = screen.has_second ? (screen.second_name || t("display.screen.second")) : t("display.current.none");
+    $("second-modes").replaceChildren(...choice(screen.modes ?? [], screen.second, "setSecondScreen", (id) => name[id], screen.has_second));
+    $("second-modes").setAttribute("aria-disabled", String(!screen.has_second));
+    $("side-row").hidden = screen.second !== "extend";
+    $("side-title").textContent = t("display.side");
+    $("side-hint").textContent = t("display.side.hint");
+    $("sides").replaceChildren(...choice(["left", "right"], screen.side, "setExtendSide", (id) => t("display.side." + id), screen.has_second));
+    $("second-hint").textContent = t("display.second.hint");
+    $("card-screens").hidden = screen.screens.length < 2;
+    $("screens-label").textContent = t("display.screens");
+    const role = { main: t("display.screen.main"), duplicate: t("display.screen.duplicate"),
+      extend: t(screen.side === "left" ? "display.screen.extend_left" : "display.screen.extend"),
+      only: t("display.screen.only"), off: t("display.screen.off"), unused: t("display.screen.unused") };
+    $("screens").replaceChildren(...screen.screens.map((m) => el("div", { class: "thing" + (m.role === "main" ? " here" : ""), dataset: { id: m.id, role: m.role } },
+      icon("display"),
+      el("div", { class: "name" }, el("b", {}, m.built_in ? t("display.screen.built_in") : (m.name || m.id)),
+        el("span", {}, [m.size, role[m.role]].filter(Boolean).join("  ·  "))),
+      m.role === "main" || m.role === "only" ? icon("check") : m.role === "unused" || screen.second === "second" ? null
+        : el("button", { onclick: () => act("setMainScreen", $("screens-error"), m.id) }, t("display.screen.make_main")))));
+    $("screens-extra").hidden = !screen.extra;
+    quiet($("screens-extra"), "info", t("display.screens.extra"));
+  }
+
+  function renderZones() {
+    const needle = $("tz-search").value.trim().toLowerCase();
+    const list = $("tz-list");
+    const scroll = list.scrollTop;
+    list.textContent = "";
+    let count = 0;
+    for (const z of zones) {
+      if (needle && !(z.label.toLowerCase().includes(needle) || z.id.toLowerCase().includes(needle))) continue;
+      const chosen = z.id === state.timezone;
+      list.append(el("button", { dataset: { id: z.id }, "aria-pressed": String(chosen), onclick: () => ask(bridge, "setTimezone", z.id) },
+        z.label, chosen ? icon("check") : null));
+      count++;
+    }
+    list.hidden = count === 0;
+    list.scrollTop = scroll;
+    $("tz-none").hidden = count > 0;
+    const current = zones.find((z) => z.id === state.timezone);
+    $("tz-current").textContent = current ? current.label : state.timezone;
+  }
+
+  function renderLanguages() {
+    const box = $("languages");
+    box.textContent = "";
+    for (const l of state.languages) {
+      box.append(el("button", { class: "choice", dataset: { id: l.id }, "aria-pressed": String(l.id === state.language),
+        onclick: () => ask(bridge, "setLanguage", l.id) }, l.name, icon("check")));
+    }
+  }
+
+  // The keyboard's layouts: the ones that are on (Super+Space switches between English and the other), then the
+  // ones that can be added.
+  function renderKeyboard() {
+    const keyboard = state.keyboard;
+    $("card-keyboard").hidden = !keyboard;
+    if (!keyboard) return;
+    $("keyboard-label").textContent = t("keyboard.typing");
+    $("keyboard-current").textContent = keyboard.native === keyboard.name ? keyboard.name : keyboard.native + "  ·  " + keyboard.name;
+    const other = keyboard.layouts.find((l) => l.id === keyboard.other);
+    const otherName = other ? (state.language === "bn" ? other.native : other.name) : "";
+    $("keyboard-hint").textContent = !keyboard.available ? "" : keyboard.full ? t("error.full")
+      : keyboard.can_switch ? t("keyboard.hint").replace("{other}", otherName) : t("keyboard.one");
+    $("keyboard-avro").hidden = !keyboard.available || !keyboard.layouts.some((l) => l.engine === "avro" && l.on);
+    $("keyboard-avro").textContent = t("keyboard.avro");
+    $("keyboard-unavailable").hidden = keyboard.available;
+    quiet($("keyboard-unavailable"), "info", t("keyboard.unavailable"));
+    const ordered = keyboard.layouts.filter((l) => l.on).concat(keyboard.layouts.filter((l) => !l.on));
+    $("layouts").hidden = !keyboard.available;
+    $("layouts").replaceChildren(...ordered.map((l) => el("div", { class: "thing" + (l.active ? " here" : ""), dataset: { id: l.id, on: String(l.on) } },
+      el("span", { class: "short" }, l.short),
+      el("div", { class: "name" }, el("b", {}, l.native),
+        el("span", {}, [l.native === l.name ? "" : l.name, l.fixed ? t("keyboard.fixed") : "", l.pack ? t("keyboard.added") : ""].filter(Boolean).join("  ·  "))),
+      !l.on ? el("button", { ...(l.can_add ? {} : { disabled: "", title: t("error.full") }), onclick: () => act("setLayoutOn", $("keyboard-error"), l.id, true) }, t("keyboard.add"))
+        : l.active ? icon("check") : el("button", { onclick: () => act("chooseLayout", $("keyboard-error"), l.id) }, t("keyboard.use")),
+      l.on && !l.fixed ? el("button", { class: "quiet", onclick: () => act("setLayoutOn", $("keyboard-error"), l.id, false) }, t("keyboard.remove")) : null)));
+  }
+
+  function renderSwatches() {
+    const box = $("swatches");
+    box.textContent = "";
+    for (const hex of state.accents) {
+      box.append(el("button", { class: "swatch", style: `background:${hex}`, title: hex, "aria-label": hex, dataset: { hex },
+        "aria-pressed": String(hex === state.accent), onclick: () => applyAccent(hex) }));
+    }
+    $("accent-hex").value = state.accent;
+    const motion = $("motion-switch");
+    motion.setAttribute("aria-checked", String(!!state.reduced_motion));
+    motion.setAttribute("aria-label", t("motion"));
+    motion.onclick = () => ask(bridge, "setReducedMotion", !state.reduced_motion);
+  }
+
+  async function applyAccent(hex) {
+    const ok = await ask(bridge, "setAccent", hex);
+    $("accent-error").textContent = ok ? "" : t("accent.invalid");
+  }
+
+  async function renderAbout() {
+    const info = JSON.parse(await ask(bridge, "about"));
+    // What the machine is and which Blu AOS it runs. Never the name of the system underneath (a customer sees Blu AOS
+    // and nothing else), and nothing the machine does not say.
+    const rows = ["version", "build", "key", "host", "cpu", "cores", "memory", "arch", "kernel"];
+    const dl = $("about-list");
+    dl.textContent = "";
+    for (const key of rows.filter((k) => info[k])) dl.append(el("dt", {}, t("about." + key)),
+      el("dd", {}, key === "key" ? t("about.key.test") : info[key]));
+    // The space Blu AOS lives in: shown as what it is. There is nothing here to change it with.
+    const area = state.reserved ?? {};
+    $("reserved-label").textContent = t("reserved");
+    $("reserved-size").textContent = t("reserved.size").replace("{size}", formatBytes(area.installed ? area.size : area.intended, state));
+    $("reserved-state").textContent = t(!area.installed ? "reserved.absent" : area.protected ? "reserved.protected" : "reserved.unprotected");
+    // Who made it (bluaos/credits.py).
+    const made = JSON.parse(await ask(bridge, "credits"));
+    $("credits-title").textContent = t("credits");
+    $("credits-owner").textContent = t("credits.owner").replace("{owner}", made.owner);
+    const people = $("credits-list");
+    people.textContent = "";
+    for (const a of made.authors) people.append(el("dt", {}, a.role ? t("credits.role." + a.role) : t("credits.role.author")),
+      el("dd", { dataset: { author: a.name } }, a.name));
+    $("credits-copyright").textContent = made.copyright;
+    $("parts-title").textContent = t("credits.parts");
+    $("parts-hint").textContent = t("credits.parts.hint");
+    $("parts-list").replaceChildren(...(made.third_party || []).flatMap((p) => [el("dt", {}, p.name),
+      el("dd", {}, `${p.by} · ${p.licence}`)]));
+  }
+
+  // --- Updates ---------------------------------------------------------------------------------------------
+  let updates = {};
+  // What went wrong, as the updater says it (bluaos/update.py, bluaos/updatepkg.py), in the words the page has for it.
+  const UPDATE_ERRORS = { signature: "signature", hash: "damaged", damaged: "damaged", changed: "damaged", verify: "verify",
+    incomplete: "incomplete",
+    write: "verify", unreachable: "unreachable", "not-local": "not_local", server: "server", busy: "busy",
+    "too-large": "size", size: "size", gone: "gone", "no-server": "no_server", "not-installed": "not_installed" };
+  const digits = (text) => state.language === "bn" ? String(text).replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]) : String(text);
+  const fill = (key, values) => t(key).replace(/\{(\w+)\}/g, (_, name) => digits(values[name] ?? ""));
+  // An update server's address as it was typed: without http:// and without the port, when it is the usual one.
+  const serverShown = (server) => (server ?? "").replace(/^http:\/\//, "").replace(/:8470$/, "");
+  const updateError = (code) => t("updates.error." + (UPDATE_ERRORS[code] ?? "other"))
+    .replace("{address}", serverShown(updates?.server) || t("updates.error.address"));
+
+  // The one step there is now, from the update service's state: [tone, icon, title, body, action, cancel, progress].
+  function updateStep(u) {
+    const job = u.job ?? {};
+    if (u.ready) return ["good", "ok", fill("updates.ready", u.ready), t("updates.ready.body"), "restart"];
+    if (job.phase === "downloading")
+      return ["", "download", fill("updates.downloading", job),
+        fill("updates.progress", { done: formatBytes((job.size ?? 0) * (job.progress ?? 0), state), size: formatBytes(job.size, state),
+          percent: Math.floor((job.progress ?? 0) * 100) }), null, true, job.progress ?? 0];
+    if (job.phase === "verifying") return ["busy", "reload", fill("updates.verifying", job), t("updates.verifying.body")];
+    if (job.phase === "staging") return ["busy", "reload", t("updates.staging"), t("updates.verifying.body")];
+    if (job.phase === "checking" || (u.busy && !["downloading", "verifying", "staging"].includes(job.phase)))
+      return ["busy", "reload", t("updates.checking"), ""];
+    if (!u.server) return ["", "info", t("updates.none.title"), t("updates.none")];
+    if (!job.phase && u.last?.result === "fell-back")              // the news of a start that failed comes first
+      return ["warn", "warning", t("updates.fellback.title"), fill("updates.last.fell_back", u.last), "check"];
+    if (job.phase === "failed") return ["warn", "warning", t(job.do === "check" ? "updates.check_failed" : "updates.failed"),
+      updateError(job.error), "check"];
+    if (job.phase === "done" && job.result === "available" && job.offer)
+      return ["", "download", fill("updates.available", job.offer), fill("updates.available.body", { size: formatBytes(job.offer.size, state) }), "install"];
+    if (job.phase === "done" && job.result === "up-to-date") return ["good", "ok", t("updates.uptodate"), t("updates.uptodate.body"), "check"];
+    if (job.phase === "done" && job.result === "cancelled") return ["", "info", t("updates.cancelled"), t("updates.cancelled.body"), "check"];
+    if (job.phase === "done" && job.result && job.result !== "ready")         // refused when checked: someone else's, damaged
+      return ["warn", "warning", t("updates.failed"), updateError(job.result), "check"];
+    return ["", "reload", t("updates.idle"), t("updates.idle.body"), "check"];
+  }
+
+  function renderUpdates() {
+    const u = updates;
+    if (!$("upd-step")) return;
+    $("upd-installed-label").textContent = t("updates.installed");
+    $("upd-installed").textContent = u.version ? "Blu AOS " + digits(u.version) : (u.name ?? "");
+    $("upd-build").textContent = [u.build, u.slot ? fill("updates.copy", { slot: u.slot.toUpperCase() }) : ""].filter(Boolean).join(" · ");
+    const [tone, mark, title, body, action, cancel, progress] = updateStep(u);
+    const step = $("upd-step");
+    step.dataset.tone = tone;
+    if ($("upd-mark").dataset.icon !== mark) { $("upd-mark").dataset.icon = mark; $("upd-mark").replaceChildren(icon(mark)); }
+    $("upd-title").textContent = title;
+    $("upd-body").textContent = body;
+    $("upd-body").classList.toggle("num", progress !== undefined);
+    $("upd-bar").hidden = progress === undefined;
+    if (progress !== undefined) {
+      $("upd-fill").style.width = Math.round(progress * 100) + "%";
+      $("upd-bar").setAttribute("aria-valuenow", String(Math.round(progress * 100)));
+    }
+    const go = $("upd-go");
+    go.hidden = !action;
+    go.dataset.action = action ?? "";
+    go.textContent = { check: t((u.job ?? {}).phase ? "updates.check_again" : "updates.check"), install: t("updates.install"),
+      restart: t("updates.restart") }[action] ?? "";
+    go.disabled = action === "check" && !u.server;
+    go.classList.toggle("primary", action === "install" || action === "restart");   // a check is no call to act
+    $("upd-server-save").classList.toggle("primary", !u.server);                      // the way on, until there is one
+    $("upd-cancel").hidden = !cancel;
+    $("upd-cancel").textContent = t("updates.cancel");
+    const last = u.last;
+    $("upd-last").hidden = !last || !!u.ready || (!(u.job ?? {}).phase && last.result === "fell-back");
+    if (last) {
+      const back = last.result === "fell-back";
+      $("upd-last-badge").className = "badge " + (back ? "warn" : "good");
+      $("upd-last-badge").textContent = t(back ? "updates.last.back" : "updates.last.updated");
+      $("upd-last-text").textContent = back ? fill("updates.last.fell_back", last) : fill("updates.last.installed", last);
+    }
+    $("upd-server-title").textContent = t("updates.server");
+    $("upd-server-hint").textContent = t("updates.server.hint");
+    $("upd-server").placeholder = t("updates.server.placeholder");
+    if (document.activeElement !== $("upd-server")) $("upd-server").value = serverShown(u.server);
+    $("upd-server-save").textContent = t("updates.server.save");
+    $("upd-keeps").textContent = t("updates.keeps");
+  }
+
+  async function updateAction(method, ...args) {
+    const result = JSON.parse(await ask(bridge, method, ...args));
+    if (!result.ok && result.error) { updates = { ...updates, job: { phase: "failed", error: result.error } }; renderUpdates(); }
+    return result;
+  }
+
+  // Each page's heading: its icon in a disc, its name (the h2 each part already words), and what it is for.
+  function renderHeadings() {
+    for (const id of SECTIONS) {
+      const h2 = $("h-" + id);
+      if (!h2) continue;
+      let head = h2.closest(".page-heading");
+      if (!head) {
+        head = el("header", { class: "page-heading" }, el("span", { class: "disc" }, icon(SECTION_ICONS[id])),
+          el("div", {}, el("div", { class: "subtitle", id: "sub-" + id })));
+        h2.replaceWith(head);
+        head.lastChild.prepend(h2);
+      }
+      $("sub-" + id).textContent = S[id + ".sub"] ?? "";
+    }
+  }
+
+  // Settings › Accounts (bluaos/accounts.py): Blu's own accounts and who the admin is. A secret is typed and goes
+  // into the vault; it is never shown back, only whether one is set.
+  let accounts = null;
+  const accountError = (code) => S["accounts.error." + code] ?? S["accounts.error.failed"];
+  async function readAccounts() { accounts = JSON.parse(await ask(bridge, "accounts")); renderAccounts(); }
+  // While WhatsApp is being linked (its QR code scanned on Blu's phone), what it says is read again every few seconds.
+  setInterval(() => {
+    const linking = accounts?.services?.some((s) => s.link && s.link !== "reading" && s.link !== "off");
+    if (linking && $("accounts")?.classList.contains("on")) readAccounts();
+  }, 3000);
+  function renderAccounts() {
+    if (!accounts || !$("acc-list")) return;
+    const vault = accounts.vault;
+    $("acc-vault").hidden = vault === "unlocked";
+    $("acc-vault").textContent = t("accounts.vault." + vault);
+    $("acc-admin-title").textContent = t("accounts.admin");
+    $("acc-admin-hint").textContent = t("accounts.admin.hint");
+    $("acc-admin-save").textContent = t("accounts.save");
+    if (document.activeElement !== $("acc-admin-name")) $("acc-admin-name").value = accounts.admin_name;
+    const list = $("acc-list");
+    if (list.contains(document.activeElement)) return;          // never redrawn under the admin's typing
+    list.replaceChildren(...accountForms(accounts, t, (...args) => ask(bridge, ...args), readAccounts));
+    if (!$("acc-people-box").contains(document.activeElement))
+      $("acc-people-box").replaceChildren(peopleCard(accounts, t, (...args) => ask(bridge, ...args), readAccounts));
+  }
+
+  // Settings › Blu's brain (bluaos/brain.py): which model does each job (on this computer, or OpenRouter), the key.
+  let brain = null, modelsRead = false;
+  async function readBrain() {
+    brain = JSON.parse(await ask(bridge, "brain"));
+    renderBrain();
+    if (brain.key && !modelsRead) {                        // OpenRouter's list, for the boxes (once a session)
+      modelsRead = true;
+      for (const [list, speech] of [["brain-models", false], ["brain-models-speech", true]]) {
+        const found = JSON.parse(await ask(bridge, "cloudModels", speech));
+        $(list).replaceChildren(...(found.models || []).map((m) => el("option", { value: m.id }, m.name)));
+      }
+    }
+  }
+  const brainError = (code) => S["brain.error." + code] ?? S["brain.error.failed"];
+  function modelName(id) { return S["brain.model." + id] ?? id; }
+  function renderBrain() {
+    if (!brain || !$("brain-jobs")) return;
+    $("brain-key-title").textContent = t("brain.key");
+    $("brain-key-hint").textContent = t("brain.key.hint");
+    $("brain-key").placeholder = t(brain.key ? "accounts.secret.set" : "accounts.secret.unset");
+    $("brain-key-state").replaceChildren(brain.key ? mark(t("brain.key.set"), "good") : "");
+    $("brain-key-save").textContent = t("accounts.save");
+    $("brain-key-check").textContent = t("brain.key.check");
+    $("brain-key-remove").textContent = t("accounts.remove");
+    $("brain-key-remove").disabled = !brain.key;          // always there: the row never moves under the hand
+    $("brain-jobs-title").textContent = t("brain.jobs");
+    $("brain-jobs-hint").textContent = t("brain.jobs.hint");
+    $("brain-jobs-save").textContent = t("accounts.save");
+    $("brain-mail-title").textContent = t("brain.meeting_mail");
+    $("brain-mail-hint").textContent = t("brain.meeting_mail.hint");
+    const note = !brain.ok ? t("brain.no_engine") : brain.vault !== "unlocked" ? t("accounts.vault." + brain.vault) : "";
+    $("brain-note").hidden = !note;
+    $("brain-note").textContent = note;
+    $("brain-mail").replaceChildren(...["ask", "send"].map((mode) => {
+      const b = el("button", { type: "button", class: "choice", "aria-pressed": String(brain.meeting_mail === mode) },
+        t("brain.meeting_mail." + mode), icon("check"));
+      b.onclick = async () => { await ask(bridge, "setMeetingMail", mode); readBrain(); };
+      return b;
+    }));
+    const box = $("brain-jobs");
+    if (box.contains(document.activeElement)) return;      // never redrawn under the admin's hands
+    box.replaceChildren(...(brain.jobs || []).map((job) => {
+      const cloud = job.model.startsWith("cloud:");
+      const choose = el("select", { name: job.id, "aria-label": t("brain.job." + job.id) },
+        ...job.local.map((id) => el("option", { value: id, ...(id === job.model ? { selected: "" } : {}) },
+          modelName(id) + (id === job.default ? " · " + t("brain.default") : ""))),
+        el("option", { value: "cloud", ...(cloud ? { selected: "" } : {}) }, t("brain.openrouter")));
+      const name = el("input", { type: "text", name: job.id + ":cloud", value: cloud ? job.model.slice(6) : "",
+        placeholder: t(job.kind === "whisper" ? "brain.cloud.placeholder.speech" : "brain.cloud.placeholder"),
+        list: job.kind === "whisper" ? "brain-models-speech" : "brain-models", spellcheck: "false", autocomplete: "off",
+        ...(cloud ? {} : { hidden: "" }) });
+      choose.onchange = () => { name.hidden = choose.value !== "cloud"; if (!name.hidden) name.focus(); };
+      return el("div", { class: "brain-job", dataset: { job: job.id } },
+        el("div", {}, el("b", {}, t("brain.job." + job.id)), el("span", {}, t("brain.job." + job.id + ".hint"))),
+        choose, name);
+    }));
+  }
+  $("brain-key-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const result = JSON.parse(await ask(bridge, "setCloudKey", $("brain-key").value));
+    $("brain-key").value = "";
+    $("brain-key-error").textContent = result.ok ? "" : brainError(result.error);
+    if (result.ok) { modelsRead = false; readBrain(); }
+  };
+  $("brain-key-check").onclick = async () => {
+    $("brain-key-error").textContent = t("brain.key.checking");
+    const result = JSON.parse(await ask(bridge, "checkCloud"));
+    $("brain-key-error").textContent = result.ok ? t("brain.key.works") : brainError(result.error) + (result.said ? ` (${result.said})` : "");
+  };
+  $("brain-key-remove").onclick = async () => { await ask(bridge, "removeCloudKey"); readBrain(); };
+  $("brain-jobs-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const choices = {};
+    for (const row of document.querySelectorAll(".brain-job")) {
+      const pick = row.querySelector("select").value;
+      const name = row.querySelector("input").value.trim();
+      if (pick === "cloud" && !name) { $("brain-jobs-error").textContent = t("brain.error.no_model"); return; }
+      choices[row.dataset.job] = pick === "cloud" ? "cloud:" + name : pick;
+    }
+    const result = JSON.parse(await ask(bridge, "saveBrain", JSON.stringify(choices)));
+    $("brain-jobs-error").textContent = result.ok ? t("brain.saved") : brainError(result.error);
+    document.activeElement?.blur();
+    readBrain();
+  };
+
+  // Settings › Apps: the app server, and what each installed app is allowed always (taken back here).
+  let appsState = null;
+  async function readApps() { appsState = JSON.parse(await ask(bridge, "apps")); renderApps(); }
+  function renderApps() {
+    if (!appsState || !$("apps-list")) return;
+    $("apps-server-title").textContent = t("apps.server");
+    $("apps-server-hint").textContent = t("apps.server.hint");
+    $("apps-server").placeholder = t("apps.server.placeholder");
+    $("apps-server-save").textContent = t("apps.server.save");
+    $("apps-server-check").textContent = t("apps.server.check");
+    if (document.activeElement !== $("apps-server")) $("apps-server").value = appsState.server;
+    const list = $("apps-list");
+    list.textContent = "";
+    if (!appsState.installed.length) list.append(el("p", { class: "muted" }, t("apps.none")));
+    for (const app of appsState.installed) {
+      const rows = app.always.map((access) => el("div", { class: "option" },
+        el("div", {}, el("b", {}, access)),
+        el("button", { dataset: { grant: access }, onclick: async () => { await ask(bridge, "takeBackGrant", app.id, access); readApps(); } },
+          t("apps.take_back"))));
+      list.append(el("div", { class: "card", dataset: { app: app.id } },
+        el("div", { class: "option" }, el("div", {}, el("b", {}, `${app.name} ${app.version}`),
+          el("span", {}, `${t("apps.listed")}: ${app.access.join(", ") || "—"}`))), ...rows));
+    }
+  }
+
+  function render() {
+    renderText(); renderHeadings(); renderNetwork(); renderBluetooth(); renderSound(); renderDisplay();
+    renderZones(); renderLanguages(); renderKeyboard(); renderSwatches(); renderUpdates(); renderHeard(); renderAccounts();
+    if ($("about").classList.contains("on")) renderAbout();
+  }
+
+  function take(json) { state = JSON.parse(json); S = state.strings; render(); }
+
+  document.querySelectorAll(".tile[data-icon]").forEach((tile) => tile.append(icon(tile.dataset.icon)));
+  document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => show(b.dataset.section)));
+  document.querySelectorAll(".switch[data-control]").forEach((node) => (node.onclick = () => {
+    const id = node.dataset.control;
+    act("setControl", id === "cellular" ? $("cellular-error") : null, id, node.getAttribute("aria-checked") !== "true");
+  }));
+  $("sw-roaming").onclick = () => act("setRoaming", null, $("sw-roaming").getAttribute("aria-checked") !== "true");
+  $("sign-in-open").onclick = () => act("openSignIn", $("wifi-error"));
+  const unlisted = (open) => {
+    $("hidden-form").hidden = !open;
+    $("hidden-open").hidden = open;
+    if (open) setTimeout(() => $("hidden-name").focus(), 0);
+    else $("hidden-form").reset();
+  };
+  $("hidden-open").onclick = () => { $("wifi-error").textContent = ""; unlisted(true); };
+  $("hidden-cancel").onclick = () => unlisted(false);
+  $("hidden-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const result = await act("joinHiddenNetwork", $("wifi-error"), $("hidden-name").value, $("hidden-username").value, $("hidden-password").value);
+    if (result.ok) unlisted(false);
+  };
+  $("sw-dim").onclick = () => act("setControl", null, "brightness", $("sw-dim").getAttribute("aria-checked") === "true");
+  $("scale-restart").onclick = () => act("restartShell", $("scale-error"));
+  for (const id of ["sound", "microphone", "brightness"]) {
+    const input = $("level-" + id);
+    input.addEventListener("input", () => {
+      dragging = id;
+      setLevel(id, input.value / 100, id === "brightness" ? 5 : 0);
+      ask(bridge, "setLevel", id, input.value / 100);
+    });
+    input.addEventListener("change", () => { dragging = ""; });
+  }
+  $("tz-search").addEventListener("input", renderZones);
+  $("accent-apply").onclick = () => applyAccent($("accent-hex").value.trim());
+  $("upd-go").onclick = () => {
+    const action = $("upd-go").dataset.action;
+    if (action === "check") updateAction("checkUpdates");
+    else if (action === "install") updateAction("installUpdate", (updates.job?.offer ?? {}).version ?? "");
+    else if (action === "restart") bridge.restartForUpdate();
+  };
+  $("upd-cancel").onclick = () => updateAction("cancelUpdate");
+  $("upd-server-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const result = JSON.parse(await ask(bridge, "setUpdateServer", $("upd-server").value));
+    $("upd-server-error").textContent = result.ok ? "" : updateError(result.error);
+    if (result.ok) { $("upd-server").value = serverShown(result.server); $("upd-server").blur(); }
+  };
+  $("accent-hex").addEventListener("keydown", (e) => { if (e.key === "Enter") applyAccent(e.target.value.trim()); });
+  $("apps-server-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const result = JSON.parse(await ask(bridge, "setAppsServer", $("apps-server").value));
+    $("apps-server-error").textContent = result.ok ? "" : (S["apps.error." + result.error] ?? S["apps.error.failed"]);
+    if (result.ok) { $("apps-server").blur(); readApps(); }
+  };
+  $("apps-server-check").onclick = async () => {
+    const result = JSON.parse(await ask(bridge, "checkAppsServer"));
+    $("apps-server-error").textContent = result.ok ? t("apps.server.found").replace("{name}", result.name)
+      : (S["apps.error." + result.error] ?? S["apps.error.failed"]);
+  };
+  $("acc-admin-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const result = JSON.parse(await ask(bridge, "saveAccountsAdmin", $("acc-admin-name").value));
+    $("acc-admin-error").textContent = result.ok ? "" : accountError(result.error);
+    if (result.ok) { $("acc-admin-name").blur(); await readAccounts(); }
+  };
+
+  new QWebChannel(qt.webChannelTransport, async (channel) => {
+    bridge = channel.objects.bluaos;
+    zones = JSON.parse(await ask(bridge, "zones"));
+    bridge.stateChanged.connect(take);
+    bridge.sectionRequested.connect(show);
+    bridge.updatesChanged.connect((json) => { updates = JSON.parse(json); renderUpdates(); });
+    if (bridge.soundHeard) bridge.soundHeard.connect((json) => { heard = JSON.parse(json); renderHeard(); });
+    updates = JSON.parse(await ask(bridge, "updates"));
+    take(await ask(bridge, "state"));
+    show((await ask(bridge, "takeSection")) || "network");
+    document.body.dataset.ready = "1";
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>R&amp;D</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* R&D: the approvals Blu asks for, one card each (BLU-FOUNDATION section 7). For now only what Blu Meet makes:
+       a follow-up to anyone but the admin, anything that sends outside the box. Approve, Reject, or Ask for changes. */
+    .cards { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+    .approval { display: flex; flex-direction: column; gap: 8px; }
+    .approval h2 { font-size: 15px; margin: 0; }
+    .approval .meta { font-size: 11.5px; color: var(--text-2); display: flex; gap: 10px; flex-wrap: wrap; }
+    .approval dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 12.5px; }
+    .approval dt { color: var(--text-2); }
+    .approval dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .approval .draft { background: var(--blu-input); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+      font-size: 12.5px; white-space: pre-wrap; max-height: 220px; overflow: auto; }
+    .approval .risk-high { color: var(--blu-danger); }
+    .approval .note { display: none; gap: 8px; }
+    .approval.asking .note { display: flex; }
+    .approval .note input { flex: 1; }
+    .approval .sent { font-size: 12px; color: var(--text-2); }
+    .down { color: var(--blu-danger); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-heading">
+      <span class="disc" id="disc"></span>
+      <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+    </header>
+    <div class="down" id="down" hidden></div>
+    <section class="cards" id="cards"></section>
+  </main>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="../_shared/app.js"></script>
+  <script>
+    let S = {}, state = {}, bridge = null, shown = null;
+    const t = (key) => S[key] ?? key;
+
+    function card(c) {
+      const node = el("article", { class: "card approval", dataset: { id: c.id } },
+        el("h2", {}, c.title || ""),
+        el("div", { class: "meta" }, el("span", {}, c.agent || "Blu"),
+          el("span", { class: c.risk === "high" ? "risk-high" : "" }, t(`risk.${c.risk || "low"}`)),
+          el("span", {}, formatDate(c.created, state) || "")),
+        el("dl", {}, el("dt", {}, t("why")), el("dd", {}, c.why || ""), el("dt", {}, t("what")), el("dd", {}, c.what || "")),
+        c.draft ? el("div", { class: "draft" }, c.draft) : null,
+        el("div", { class: "row" },
+          el("button", { class: "primary", dataset: { action: "approve" }, onclick: () => decide(c.id, "approve", "") }, t("approve")),
+          el("button", { dataset: { action: "changes" }, onclick: () => node.classList.toggle("asking") }, t("changes")),
+          el("button", { class: "danger", dataset: { action: "reject" }, onclick: () => decide(c.id, "reject", "") }, t("reject")),
+          el("span", { class: "sent" }, state.sent && state.sent[c.id] ? t(`sent.${state.sent[c.id]}`) : "")),
+        el("form", { class: "note", onsubmit: (event) => { event.preventDefault();
+          decide(c.id, "changes", node.querySelector("input").value); } },
+          el("input", { type: "text", placeholder: t("note"), maxlength: "1000" }), el("button", { type: "submit" }, t("send"))));
+      return node;
+    }
+
+    async function decide(id, decision, note) {
+      const result = await askJson(bridge, "decide", id, decision, note);
+      if (!result.ok) $("down").hidden = false;
+    }
+
+    function render() {
+      $("disc").replaceChildren(icon("licence"));
+      $("title").textContent = t("title");
+      $("subtitle").textContent = t("subtitle");
+      $("down").textContent = t("down");
+      $("down").hidden = state.up;
+      const view = { cards: state.cards, sent: state.sent, language: state.language };
+      if (changed(shown, view)) {
+        shown = view;
+        const cards = state.cards || [];
+        $("cards").replaceChildren(...(cards.length ? cards.map(card) : [emptyState(t("empty"), "licence")]));
+      }
+      document.body.dataset.ready = "1";
+    }
+
+    connectBridge("rnd", (next) => { state = next; S = next.strings; document.documentElement.lang = next.language; render(); })
+      .then((b) => { bridge = b; });
+  </script>
+</body>
+</html>

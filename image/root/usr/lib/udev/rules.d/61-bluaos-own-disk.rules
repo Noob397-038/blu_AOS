@@ -1,0 +1,12 @@
+# Blu AOS: /dev/disk/bluaos/<part> (state, system-a, swap, ...) and /dev/disk/bluaos/data and models, for the
+# Blu AOS on the disk this start-up belongs to (bluaos.disk= and bluaos.vg= on the kernel's command line, from the
+# boot partition's bluaos/disk.cfg), never for another disk's: a second Blu AOS disk in the same computer (a
+# portable SSD) keeps to itself. The start-up, /etc/fstab and /etc/crypttab use only these links.
+# After 60-persistent-storage.rules: a partition has its GPT name and its disk's GPT id by then.
+ACTION=="remove", GOTO="bluaos_own_end"
+SUBSYSTEM!="block", GOTO="bluaos_own_end"
+ENV{DEVTYPE}=="partition", ENV{ID_PART_ENTRY_NAME}=="bluaos-*", \
+  PROGRAM=="/usr/lib/bluaos/own-disk part $env{ID_PART_TABLE_UUID} $env{ID_PART_ENTRY_NAME}", SYMLINK+="%c"
+ENV{DM_VG_NAME}=="bluaos*", ENV{DM_LV_NAME}=="data|models", \
+  PROGRAM=="/usr/lib/bluaos/own-disk volume $env{DM_VG_NAME} $env{DM_LV_NAME}", SYMLINK+="%c"
+LABEL="bluaos_own_end"

@@ -1,0 +1,11 @@
+# What the shell asks of apps (the App Library writes a request, bluaos/apphost.py): bluaos-apps.service does it.
+
+[Unit]
+Description=Blu AOS: what the shell asks of apps
+
+[Path]
+PathExistsGlob=/var/lib/bluaos/apps/requests/*.json
+Unit=bluaos-apps.service
+
+[Install]
+WantedBy=paths.target

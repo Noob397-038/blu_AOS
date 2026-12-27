@@ -1,0 +1,22 @@
+# One of this computer's own drives (62-bluaos-computer-drives.rules), mounted read-only for Files at
+# /run/bluaos/computer/%i: only a person's data partition, only one Linux can read, and never written to (the kernel
+# holds the drive read-only already). Taken away when the drive goes. bluaos/system/computer_drives.py decides.
+
+[Unit]
+Description=This computer's drive %I, read-only
+BindsTo=dev-%i.device
+After=dev-%i.device
+ConditionKernelCommandLine=!bluaos.mode=install
+DefaultDependencies=no
+Conflicts=umount.target
+Before=umount.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/bluaos
+ExecStart=/usr/bin/python3 -S -m bluaos.system.computer_drives mount %I
+ExecStop=/usr/bin/python3 -S -m bluaos.system.computer_drives unmount %I
+TimeoutSec=60
+StandardOutput=journal
+StandardError=journal

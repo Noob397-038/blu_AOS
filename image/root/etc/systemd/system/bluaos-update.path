@@ -1,0 +1,11 @@
+# What the shell asks of updates (Settings > Updates writes it, bluaos/updates.py): bluaos-update.service does it.
+
+[Unit]
+Description=Blu AOS: what the shell asks of updates
+
+[Path]
+PathChanged=/var/lib/bluaos/update/request.json
+Unit=bluaos-update.service
+
+[Install]
+WantedBy=paths.target

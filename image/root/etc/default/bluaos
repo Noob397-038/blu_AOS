@@ -1,0 +1,3 @@
+# Blu AOS's settings for its session (bluaos.service). The installer writes this machine's own copy
+# (kept on State) when the machine needs one, for example BLUAOS_REMOTE=1 where the graphics chip
+# cannot be used and pages are drawn in memory instead.

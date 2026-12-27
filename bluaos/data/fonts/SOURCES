@@ -1,0 +1,18 @@
+Where each font file came from, unchanged. All three are under the SIL Open Font License 1.1; each family's
+licence text is beside its files (<family>-LICENSE.txt).
+
+Inter 4.1            https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip  (extras/ttf/)
+Noto Sans Bengali    https://github.com/notofonts/bengali/releases/download/NotoSansBengali-v3.011/NotoSansBengali-v3.011.zip  (NotoSansBengali/hinted/ttf/)
+IBM Plex Mono 2.5.0  https://github.com/IBM/plex/releases/download/%40ibm%2Fplex-mono%402.5.0/ibm-plex-mono.zip  (ibm-plex-mono/fonts/complete/ttf/)
+
+98fbd727aae340b236955879dabed4d991aac9e8e90b3b2a67ce4a59221cc97c  IBMPlexMono-Medium.ttf
+7c6fbddca4b700be918f5f6183d9bd4464fa427fe435f0b480d77fe2bb8c5a43  IBMPlexMono-Regular.ttf
+f04d7c488ddf7d1fa99f2574efc3406ea4cbe17bb1af3a1ab960f84d0c96a172  IBMPlexMono-SemiBold.ttf
+288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f  Inter-Bold.ttf
+97ad806f526e41546d46365bb3a393145f75b7b1568913db74549ad8b8dba872  Inter-Medium.ttf
+40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82  Inter-Regular.ttf
+78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3  Inter-SemiBold.ttf
+923c6a4c2eb618a57ed83f4bca855b4f5287b87906a4d9df40a2ffa8ebd8c2e8  NotoSansBengali-Bold.ttf
+1359cbbe4866a90e19041e8ae2e53051e5b8d66cb76652826637f487e89302e3  NotoSansBengali-Medium.ttf
+b55c62ee531e3214da6c0701daecea89a52ba42db7d8206b92e6b51f397a3193  NotoSansBengali-Regular.ttf
+77235a5e06ceef2ef4e53e62cbd08c7d1a6523a3034f1c822d5234247984793d  NotoSansBengali-SemiBold.ttf

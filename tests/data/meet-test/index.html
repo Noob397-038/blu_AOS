@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Meeting (test page)</title>
+  <!-- A page standing in for Google Meet, for Blu's steps in Agent mode (bluaos/meetpage.py): its controls are named
+       as Meet names them. Blu's own Google account does not exist yet; this is what the steps are proved on. -->
+</head>
+<body data-camera="on" data-microphone="on" data-in="0" data-hand="down">
+  <div id="lobby">
+    <button aria-label="Turn off camera" onclick="document.body.dataset.camera = 'off'">cam</button>
+    <button aria-label="Turn off microphone" onclick="document.body.dataset.microphone = 'off'">mic</button>
+    <button aria-label="Ask to join" onclick="document.body.dataset.asked = '1'; setTimeout(admit, 300)">Ask to join</button>
+  </div>
+  <div id="call" hidden>
+    <button aria-label="Raise hand (ctrl + alt + h)" id="raise" onclick="document.body.dataset.hand = 'up'">hand</button>
+    <button aria-label="Lower hand (ctrl + alt + h)" id="lower" onclick="document.body.dataset.hand = 'down'">lower</button>
+    <button aria-label="Chat with everyone" onclick="document.getElementById('chat').hidden = false">chat</button>
+    <div id="chat" hidden>
+      <textarea aria-label="Send a message to everyone"></textarea>
+      <button aria-label="Send a message" onclick="send()">send</button>
+      <ul id="messages"></ul>
+    </div>
+    <button aria-label="Leave call" onclick="document.body.dataset.in = 'left'">leave</button>
+  </div>
+  <script>
+    function admit() { document.getElementById("lobby").hidden = true; document.getElementById("call").hidden = false;
+      document.body.dataset.in = "1"; }
+    function send() { const box = document.querySelector("textarea"); const li = document.createElement("li");
+      li.textContent = box.value; document.getElementById("messages").append(li); box.value = ""; }
+  </script>
+</body>
+</html>

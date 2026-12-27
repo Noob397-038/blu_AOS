@@ -1,0 +1,2 @@
+# Blu AOS: swap is encrypted with a new random key at every start, so nothing swapped out survives a restart.
+cryptswap  /dev/disk/bluaos/swap           /dev/urandom  swap,plain,cipher=aes-xts-plain64,size=512,sector-size=4096,nofail

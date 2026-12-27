@@ -1,0 +1,12 @@
+{
+ "id": "com.oceanblu.hello",
+ "version": "1.0.0",
+ "name": {"en": "Hello", "bn": "হ্যালো"},
+ "summary": {"en": "The contract's test app", "bn": "চুক্তির পরীক্ষার অ্যাপ"},
+ "changes": {"en": "First version.", "bn": "প্রথম সংস্করণ।"},
+ "category": "tools",
+ "publisher": {"id": "oceanblu", "name": "OceanBlu Technologies & Ventures Ltd."},
+ "bluaos": {"generation": 1, "min_build": 29, "needs_blu": true, "min_blu": 6},
+ "entry": {"run": "bin/hello", "args": []},
+ "access": ["blu.work", "notices"]
+}

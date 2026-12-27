@@ -1,0 +1,50 @@
+# Blu AOS on the machine's own screen: the only session there is (the image's own copy of
+# install/bluaos.service; see image/configure.sh).
+#
+# It takes the first screen from the boot splash: the splash lets go of the screen just before the
+# display server starts (keeping its picture), and goes once the shell has had time to draw, so the
+# picture never leaves the screen between the two. If Blu AOS stops for any reason it is started again,
+# for as long as the machine is on; what went wrong is said on the splash, never on a console.
+#
+# It does not run from the installer pendrive (bluaos.mode=install): bluaos-installer.service does.
+
+[Unit]
+Description=Blu AOS
+After=systemd-user-sessions.service systemd-logind.service dbus.service plymouth-start.service
+After=NetworkManager.service bluetooth.service udisks2.service home-blu.mount
+Wants=NetworkManager.service bluetooth.service
+Conflicts=getty@tty1.service plymouth-quit.service
+ConditionKernelCommandLine=!bluaos.mode=install
+StartLimitIntervalSec=0
+
+[Service]
+User=blu
+Group=blu
+PAMName=login
+WorkingDirectory=/opt/bluaos
+Environment=XDG_SESSION_TYPE=x11
+EnvironmentFile=-/etc/default/bluaos
+UnsetEnvironment=TERM
+
+# The first screen (and only that) is this session's.
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+
+ExecStartPre=+/usr/lib/bluaos/screen preflight
+ExecStartPre=+-/usr/lib/bluaos/screen handover
+ExecStart=/bin/sh /opt/bluaos/scripts/kiosk.sh
+ExecStartPost=+-/usr/lib/bluaos/screen release
+ExecStopPost=+-/usr/lib/bluaos/screen ended
+Restart=always
+RestartSec=1
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Talk to Blu</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* Talking to Blu: the dashboard's talk panel, and the Voice Assistant (the same panel). The conversation, Blu's
+       "what next", the approvals waiting in R&D, and a line to write in, with push-to-talk beside it. */
+    .page { gap: 12px; padding: 16px 16px 14px; }
+    .down { display: none; color: var(--blu-warning, #F5BA5B); font-size: 12px; }
+    body[data-up="0"] .down { display: block; }
+    /* The chat, WhatsApp-style (Siam, 8 Nov): one bubble per message, the admin's on the right, Blu's on the left;
+       Blu's progress notes small and centred, not bubbles; a day line when the day changes; each bubble can be
+       replied to (its reply button, a double-click, or a swipe to the right), and a reply carries its quote. */
+    .lines { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 3px; padding: 12px; }
+    .row { display: flex; align-items: center; gap: 4px; }
+    .row.you { flex-direction: row-reverse; }
+    .row + .row.gap { margin-top: 8px; }
+    .line { position: relative; max-width: 82%; padding: 6px 10px 5px; border-radius: 12px; font-size: 13px;
+      line-height: 19px; white-space: pre-wrap; overflow-wrap: anywhere; transition: box-shadow .4s; }
+    .line.blu { background: color-mix(in srgb, var(--blu-accent) 14%, var(--blu-panel));
+      border: 1px solid color-mix(in srgb, var(--blu-accent) 30%, transparent); border-top-left-radius: 4px; }
+    .line.you { background: var(--blu-input); border: 1px solid var(--line); border-top-right-radius: 4px; }
+    .row.more .line.blu { border-top-left-radius: 12px; }
+    .row.more .line.you { border-top-right-radius: 12px; }
+    .line.flash { box-shadow: 0 0 0 2px var(--blu-accent); }
+    .line .when { float: right; margin: 6px 0 -3px 10px; font-size: 10.5px; line-height: 14px; color: var(--text-3); }
+    .line .model { display: block; clear: both; font-size: 10px; color: var(--text-3); opacity: .8; }
+    .quote { display: block; margin: 0 -4px 5px; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 12px;
+      line-height: 17px; background: color-mix(in srgb, var(--text-1) 6%, transparent);
+      border-left: 3px solid var(--blu-accent); white-space: normal; }
+    .quote.you { border-left-color: #8FD18A; }
+    .quote b { display: block; font-size: 11.5px; color: var(--blu-accent); }
+    .quote.you b { color: #8FD18A; }
+    .quote span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+      color: var(--text-2); }
+    .act { opacity: 0; width: 26px; height: 26px; padding: 0; border-radius: 13px; display: grid; place-items: center;
+      background: transparent; border: none; color: var(--text-3); cursor: pointer; flex: none; }
+    .row:hover .act, .act:focus-visible { opacity: 1; }
+    .act:hover { background: color-mix(in srgb, var(--text-1) 8%, transparent); color: var(--text-1); }
+    .act .icon { width: 15px; height: 15px; }
+    .note { align-self: center; max-width: 90%; margin: 6px 0; padding: 3px 10px; border-radius: 8px; font-size: 11.5px;
+      line-height: 16px; color: var(--text-2); text-align: center; white-space: pre-wrap;
+      background: color-mix(in srgb, var(--text-1) 5%, transparent); }
+    .day { align-self: center; margin: 8px 0 4px; padding: 2px 10px; border-radius: 8px; font-size: 11px;
+      color: var(--text-3); background: color-mix(in srgb, var(--text-1) 5%, transparent); }
+    .typing { align-self: flex-start; margin-top: 6px; font-size: 12px; color: var(--text-3); }
+    .replying { display: flex; align-items: stretch; gap: 8px; }
+    .replying[hidden] { display: none; }
+    .replying .quote { flex: 1; margin: 0; cursor: default; }
+    /* Upcoming: what Blu heard and planned, still to come, soonest first (Siam, 8 Nov). */
+    .upcoming { display: flex; flex-direction: column; gap: 4px; flex: none; max-height: 132px; min-height: 0; }
+    .upcoming h2, .waiting { font-size: 12px; font-weight: 600; color: var(--text-2); }
+    .upcoming ul { margin: 0; padding: 0; list-style: none; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+    .upcoming li { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 8px; border-radius: 8px; font-size: 12.5px;
+      background: color-mix(in srgb, var(--text-1) 4%, transparent); }
+    .upcoming .when { flex: none; min-width: 92px; font-size: 11.5px; color: var(--blu-accent); }
+    .upcoming .when.none { color: var(--text-3); }
+    .upcoming .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .upcoming .who { color: var(--text-3); font-size: 11.5px; }
+    .upcoming ul { flex: 1; min-height: 0; }
+    .upcoming button { flex: none; height: 24px; min-height: 0; padding: 0 8px; font-size: 11.5px; }
+    .waiting button { margin-left: 8px; }
+    .compose { display: flex; gap: 8px; align-items: center; }
+    .compose input { flex: 1; min-width: 0; }
+    #hold[aria-pressed="true"] { background: color-mix(in srgb, #FFA53D 30%, var(--blu-panel)); border-color: #FFA53D; }
+    .empty { flex: 1; }
+  </style>
+</head>
+<body data-up="0">
+  <main class="page">
+    <header class="page-heading">
+      <span class="disc" id="disc"></span>
+      <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+    </header>
+    <div class="down" id="down"></div>
+    <section class="card lines" id="lines" aria-live="polite"></section>
+    <section class="upcoming" id="upcoming" hidden><h2 id="upcoming-title"></h2><ul id="upcoming-list"></ul></section>
+    <div class="waiting" id="waiting" hidden><span id="waiting-text"></span><button id="open-rnd" class="quiet"></button></div>
+    <div class="replying" id="replying" hidden>
+      <div class="quote" id="replying-quote"><b id="replying-who"></b><span id="replying-text"></span></div>
+      <button type="button" id="replying-cancel" class="square quiet"></button>
+    </div>
+    <form class="compose" id="compose">
+      <input type="text" id="text" autocomplete="off" maxlength="4000">
+      <button type="button" id="hold" class="square" aria-pressed="false"></button>
+      <button type="submit" id="send" class="primary"></button>
+    </form>
+  </main>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="../_shared/app.js"></script>
+  <script>
+    let S = {}, state = {}, bridge = null, shown = null, replyingTo = null;
+    const t = (key) => S[key] ?? key;
+    const who = (line) => line.who === "you" ? t("you") : "Blu";
+
+    function dayOf(iso) {
+      if (!iso) return "";
+      const fmt = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: state.timezone }).format(d);
+      const day = fmt(new Date(iso)), now = new Date();
+      if (day === fmt(now)) return t("today");
+      if (day === fmt(new Date(now - 864e5))) return t("yesterday");
+      return new Intl.DateTimeFormat(locale(state), { timeZone: state.timezone, day: "numeric", month: "long",
+        year: "numeric" }).format(new Date(iso));
+    }
+
+    function shortDay(iso) {                  // Upcoming's dates: "Today", "Tomorrow", or "Thu 12 Nov"
+      const fmt = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: state.timezone }).format(d);
+      const day = fmt(new Date(iso)), now = new Date();
+      if (day === fmt(now)) return t("today");
+      if (day === fmt(new Date(+now + 864e5))) return t("tomorrow");
+      return new Intl.DateTimeFormat(locale(state), { timeZone: state.timezone, weekday: "short", day: "numeric",
+        month: "short" }).format(new Date(iso));
+    }
+
+    function timeOf(iso) {
+      return iso ? new Intl.DateTimeFormat(locale(state), { timeZone: state.timezone, hour: "2-digit",
+        minute: "2-digit" }).format(new Date(iso)) : "";
+    }
+
+    function quoteBox(quote) {
+      const box = el("div", { class: `quote ${quote.who}` }, el("b", {}, who(quote)), el("span", {}, quote.text));
+      box.onclick = () => {
+        const target = document.querySelector(`[data-line="${CSS.escape(quote.id)}"]`);
+        if (!target) return;
+        target.scrollIntoView({ block: "center", behavior: "smooth" });
+        target.classList.add("flash");
+        setTimeout(() => target.classList.remove("flash"), 1200);
+      };
+      return box;
+    }
+
+    function startReply(line) {
+      replyingTo = line;
+      showReplying();
+      $("text").focus();
+    }
+
+    function showReplying() {
+      $("replying").hidden = !replyingTo;
+      if (!replyingTo) return;
+      $("replying-quote").className = `quote ${replyingTo.who}`;
+      $("replying-who").textContent = t("replying_to").replace("{who}", who(replyingTo));
+      $("replying-text").textContent = replyingTo.text;
+    }
+
+    function bubble(line, before) {
+      const reply = el("button", { type: "button", class: "act", title: t("reply"), "aria-label": t("reply") },
+        icon("reply"));
+      reply.onclick = () => startReply(line);
+      const body = el("div", { class: `line ${line.who}`, "data-line": line.id },
+        line.quote ? quoteBox(line.quote) : null,
+        line.text,
+        el("span", { class: "when" }, timeOf(line.when)),
+        line.model ? el("span", { class: "model" }, line.model) : null);
+      body.ondblclick = () => startReply(line);
+      let startX = null;                                  // a swipe to the right replies, as on a phone
+      body.onpointerdown = (e) => { startX = e.clientX; };
+      body.onpointerup = (e) => { if (startX !== null && e.clientX - startX > 60) startReply(line); startX = null; };
+      const same = before && before.who === line.who && before.kind !== "update";
+      return el("div", { class: `row ${line.who}${same ? " more" : " gap"}` }, body, reply);
+    }
+
+    function conversation(lines) {
+      const out = [];
+      let day = null, before = null;
+      for (const line of lines) {
+        const d = dayOf(line.when);
+        if (d && d !== day) { out.push(el("div", { class: "day" }, d)); day = d; before = null; }
+        if (line.who === "blu" && (line.kind === "update" || line.kind === "next")) {
+          out.push(el("div", { class: "note" }, line.text));
+          before = line;
+          continue;
+        }
+        out.push(bubble(line, before));
+        before = line;
+      }
+      return out;
+    }
+
+    function render() {
+      document.body.dataset.up = state.up ? "1" : "0";
+      $("disc").replaceChildren(icon("blu"));
+      $("title").textContent = t("title");
+      $("subtitle").textContent = t("subtitle");
+      $("down").textContent = t("down");
+      $("text").placeholder = t("placeholder");
+      setFace($("send"), "", t("send"));
+      $("hold").replaceChildren(icon("voice"));
+      $("hold").title = t("hold");
+      $("hold").setAttribute("aria-pressed", state.recording ? "true" : "false");
+      $("send").disabled = $("hold").disabled = !state.up;
+      const lines = state.lines || [];
+      const view = { lines, thinking: !!state.thinking };
+      if (changed(shown, view)) {
+        shown = view;
+        const box = $("lines");
+        const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+        box.replaceChildren(...(lines.length ? conversation(lines) : [emptyState(t("empty"), "blu")]),
+          ...(state.thinking ? [el("div", { class: "typing" }, t("typing"))] : []));
+        if (atEnd || lines.at(-1)?.who === "you") box.scrollTop = box.scrollHeight;
+      }
+      $("replying-cancel").replaceChildren(icon("close"));
+      $("replying-cancel").title = t("cancel_reply");
+      showReplying();
+      const upcoming = state.upcoming || [];
+      $("upcoming").hidden = !upcoming.length;
+      $("upcoming-title").textContent = `${t("upcoming")} (${upcoming.length})`;
+      $("upcoming-list").replaceChildren(...upcoming.map((item) => {
+        const done = el("button", { type: "button", class: "quiet" }, t("upcoming_done"));
+        done.onclick = () => ask(bridge, "tick", item.id);
+        const when = item.when ? `${shortDay(item.when.replace(" ", "T") + ":00+06:00")} ${item.when.slice(11)}` : t("upcoming_no_time");
+        return el("li", { title: item.kind === "reminder" ? t("upcoming_reminder") : t("upcoming_task") },
+          el("span", { class: "when" + (item.when ? "" : " none") }, when),
+          el("span", { class: "what" }, item.what,
+            item.who && item.who !== "admin" ? el("span", { class: "who" }, " · " + item.who) : null),
+          done);
+      }));
+      $("waiting").hidden = !state.waiting;
+      $("waiting-text").textContent = t("waiting").replace("{count}", state.waiting || 0);
+      $("open-rnd").textContent = t("open_rnd");
+      document.body.dataset.ready = "1";
+    }
+
+    connectBridge("talk", (next) => {
+      state = next;
+      S = next.strings;
+      document.documentElement.lang = next.language;
+      render();
+    }).then((b) => {
+      bridge = b;
+      $("compose").onsubmit = async (event) => {
+        event.preventDefault();
+        const text = $("text").value;
+        const result = replyingTo ? await askJson(bridge, "reply", text, replyingTo.id) : await askJson(bridge, "send", text);
+        if (result.ok) { $("text").value = ""; replyingTo = null; showReplying(); }
+      };
+      $("replying-cancel").onclick = () => { replyingTo = null; showReplying(); $("text").focus(); };
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && replyingTo) { replyingTo = null; showReplying(); }
+      });
+      $("hold").onpointerdown = () => ask(bridge, "hold", true);
+      $("hold").onpointerup = $("hold").onpointerleave = () => {
+        if (!state.recording) return;
+        ask(bridge, "holdReplying", false, replyingTo ? replyingTo.id : "");
+        replyingTo = null; showReplying();
+      };
+      $("open-rnd").onclick = () => ask(bridge, "openApprovals");
+    });
+  </script>
+</body>
+</html>

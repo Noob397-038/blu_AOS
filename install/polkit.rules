@@ -1,0 +1,64 @@
+// Blu AOS: what the account Blu AOS runs as ("blu") may ask the system to do without being asked for
+// a password. There is nobody to ask and nothing to type one into: the shell asks the person at
+// the screen first, in its own words.
+// Installed as /etc/polkit-1/rules.d/49-bluaos.rules by scripts/install.sh.
+//
+// Everything not named here stays as the system has it, which for an account that is not an
+// administrator means refused. Nothing here lets it attach, change or erase the machine's own
+// drives, or write to Blu AOS's reserved system space.
+
+// Services Task Manager will not stop or restart: Blu AOS's own, and those the machine stands on.
+// The same list as ESSENTIAL_UNITS in bluaos/system/processes.py (a test keeps them the same).
+var BLUAOS_PROTECTED = [
+    "bluaos*.service", "systemd-*.service", "dbus*.service", "polkit.service", "user@*.service",
+    "getty@*.service", "ssh.service", "sshd.service", "udisks2.service", "NetworkManager.service",
+    "wpa_supplicant.service", "plymouth*.service", "snapd.service", "init.scope"
+];
+
+// And the only ones it may stop or restart at all: those a person has a reason to. Not the firewall (stopping it
+// flushes the rules), not the kernel's module loader (restarting modprobe@X loads module X as root), not the disks' or
+// the security services: none of those is named here. The same list as STOPPABLE_UNITS in bluaos/system/processes.py.
+var BLUAOS_STOPPABLE = [
+    "bluetooth.service", "ModemManager.service", "cups.service", "cups-browsed.service", "chrony.service",
+    "thermald.service", "tlp.service", "usbmuxd.service", "fwupd.service", "upower.service",
+    "colord.service", "power-profiles-daemon.service", "switcheroo-control.service"
+];
+
+function bluaosMatches(list, unit) {
+    for (var i = 0; i < list.length; i++) {
+        var pattern = list[i].replace(/[.+^${}()|\[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+        if (new RegExp("^" + pattern + "$").test(unit)) return true;
+    }
+    return false;
+}
+
+function bluaosProtected(unit) {
+    return bluaosMatches(BLUAOS_PROTECTED, unit) || !bluaosMatches(BLUAOS_STOPPABLE, unit);
+}
+
+polkit.addRule(function(action, subject) {
+    if (subject.user !== "blu") return polkit.Result.NOT_HANDLED;
+    var id = action.id;
+
+    // Power: sleep, power off, restart.
+    if (/^org\.freedesktop\.login1\.(power-off|reboot|suspend)(-multiple-sessions)?$/.test(id)) {
+        return polkit.Result.YES;
+    }
+
+    // Wi-Fi and the network.
+    if (id.indexOf("org.freedesktop.NetworkManager.") === 0) return polkit.Result.YES;
+
+    // A drive that was plugged in (Blu AOS attaches it with nothing on it allowed to run). Never this computer's own
+    // drives (udisks asks filesystem-mount-system for those, which stays refused): root mounts their data read-only,
+    // and the kernel holds them read-only (62-bluaos-computer-drives.rules).
+    if (id === "org.freedesktop.udisks2.filesystem-mount") return polkit.Result.YES;
+
+    // Task Manager: stop or restart one of the services named above, never a protected one.
+    if (id === "org.freedesktop.systemd1.manage-units") {
+        var unit = action.lookup("unit"), verb = action.lookup("verb");
+        if ((verb === "stop" || verb === "restart") && unit && !bluaosProtected(unit)) return polkit.Result.YES;
+        return polkit.Result.NO;
+    }
+
+    return polkit.Result.NOT_HANDLED;
+});

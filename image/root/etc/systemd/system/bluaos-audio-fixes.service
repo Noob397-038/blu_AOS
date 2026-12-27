@@ -1,0 +1,20 @@
+# Sound chips whose firmware describes them wrong, put right at every start (bluaos/system/hdafix.py): before the
+# session (and its sound server) opens the sound card. Only a chip whose vendor and subsystem ids match a fix is
+# touched; on every other machine this does nothing. It never holds the machine up.
+
+[Unit]
+Description=Blu AOS sound chip fixes for this PC
+After=sound.target systemd-udev-trigger.service
+Before=bluaos.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/bluaos
+ExecStart=/usr/bin/python3 -S -m bluaos.system.hdafix
+TimeoutStartSec=20
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

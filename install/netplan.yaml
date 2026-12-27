@@ -1,0 +1,6 @@
+# Blu AOS: NetworkManager runs the machine's network, so Wi-Fi can be chosen from Settings.
+# Installed as /etc/netplan/90-bluaos.yaml by scripts/install.sh; it takes effect at the next start.
+# Networks already set up on this machine are kept: they are handed to NetworkManager as they are.
+network:
+  version: 2
+  renderer: NetworkManager

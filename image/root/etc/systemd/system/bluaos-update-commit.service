@@ -1,0 +1,21 @@
+# At every start (bluaos/update.py commit): a system copy started for the first time after an update is kept once its
+# shell is up, or, if it is not up within ten minutes, the computer starts again into the copy that worked; the copy
+# that worked, started again so, says that the update did not start. It also tells the shell which copy runs.
+
+[Unit]
+Description=Blu AOS: keep an update that started, or go back
+ConditionKernelCommandLine=bluaos.root=disk
+After=local-fs.target bluaos.service
+
+[Service]
+Type=exec
+WorkingDirectory=/opt/bluaos
+ExecStart=/usr/bin/python3 -m bluaos.update commit
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

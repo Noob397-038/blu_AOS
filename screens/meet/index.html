@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Blu Meet</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* Blu Meet: the meetings kept (until the owner deletes them), what was recorded, how far Blu is with each, and
+       Blu's notes: the summary, the decisions, the action items, who spoke, and every number checked against what
+       was said. */
+    .split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 12px; }
+    .meetings { overflow: auto; display: flex; flex-direction: column; }
+    .meetings button { justify-content: flex-start; text-align: left; height: auto; padding: 10px 12px; border-radius: 0;
+      border: 0; border-bottom: 1px solid var(--line); background: transparent; display: flex; flex-direction: column;
+      align-items: flex-start; gap: 3px; }
+    .meetings button[aria-pressed="true"] { background: color-mix(in srgb, var(--blu-accent) 16%, var(--blu-panel)); }
+    .meetings .when { font-weight: 600; }
+    .meetings .sub { font-size: 11.5px; color: var(--text-2); }
+    .detail { overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+    .detail h2 { font-size: 15px; margin: 0; }
+    .detail h3 { font-size: 12.5px; color: var(--text-2); margin: 6px 0 2px; font-weight: 600; }
+    .detail ul { margin: 0; padding-left: 18px; font-size: 13px; }
+    .detail p { margin: 0; font-size: 13px; line-height: 20px; white-space: pre-wrap; }
+    .numbers td { font-size: 12.5px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+    .numbers .bad { color: var(--blu-danger); }
+    .confirm { display: none; gap: 8px; align-items: center; font-size: 12.5px; }
+    .confirm.on { display: flex; }
+    .status { font-size: 12px; color: var(--text-2); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-heading">
+      <span class="disc" id="disc"></span>
+      <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+    </header>
+    <div class="split">
+      <section class="card meetings" id="meetings"></section>
+      <section class="card detail" id="detail"></section>
+    </div>
+  </main>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="../_shared/app.js"></script>
+  <script>
+    let S = {}, state = {}, bridge = null, rows = null, chosen = null;
+    const t = (key) => S[key] ?? key;
+
+    function size(row) {
+      const files = row.files || {};
+      return Object.entries(files).map(([name, bytes]) => `${t(`file.${name}`)} ${formatBytes(bytes, state)}`).join(" · ");
+    }
+
+    function list() {
+      const box = $("meetings");
+      if (!rows || !rows.length) { box.replaceChildren(emptyState(t("empty"), "users")); return; }
+      box.replaceChildren(...rows.map((row) => el("button", { "aria-pressed": row.id === chosen ? "true" : "false",
+        dataset: { id: row.id }, onclick: () => { chosen = row.id; list(); detail(); } },
+        el("span", { class: "when" }, formatDate(row.started, state) || row.id),
+        el("span", { class: "sub" }, [t(`kind.${row.kind || "offline"}`), t(`language.${row.language || "bn"}`),
+          row.on ? t("recording") : (row.blu && row.blu.status) || (row.notes ? t("notes_ready") : "")].filter(Boolean).join(" · ")))));
+    }
+
+    function detail() {
+      const box = $("detail");
+      const row = (rows || []).find((r) => r.id === chosen);
+      if (!row) { box.replaceChildren(emptyState(t("choose"), "file-text")); return; }
+      const notes = row.notes;
+      const parts = [el("h2", {}, formatDate(row.started, state) || row.id),
+        el("div", { class: "status" }, size(row) || t("no_files")),
+        el("div", { class: "row" },
+          row.audio ? el("button", { dataset: { action: "play" }, onclick: () => ask(bridge, "play", row.id) }, icon("play"), t("play")) : null,
+          el("button", { dataset: { action: "stop" }, onclick: () => ask(bridge, "stopPlaying") }, icon("stop"), t("stop")),
+          row.on ? null : el("button", { class: "danger", dataset: { action: "remove" },
+            onclick: () => box.querySelector(".confirm").classList.add("on") }, icon("trash"), t("delete"))),
+        el("div", { class: "confirm" }, t("delete_confirm"),
+          el("button", { class: "danger", dataset: { action: "remove-yes" }, onclick: async () => {
+            const result = await askJson(bridge, "remove", row.id); if (result.ok) { chosen = null; refresh(); } } }, t("delete_yes")),
+          el("button", { class: "quiet", onclick: () => box.querySelector(".confirm").classList.remove("on") }, t("cancel")))];
+      if (row.blu && row.blu.status) parts.push(el("div", { class: "status" }, row.blu.status));
+      // What Blu found to do while the meeting ran, and what it did with each (blu-theAGENT: planning live).
+      if ((row.plan || []).length) parts.push(el("h3", {}, t("plan")), el("ul", { class: "plan" }, ...row.plan.map((p) =>
+        el("li", {}, el("b", {}, t("plan." + p.kind) + ": "), [p.who, p.what].filter(Boolean).join(" — "),
+          el("span", { class: "status" }, " · " + [p.at, p.done].filter(Boolean).join(" · "))))));
+      if (notes) {
+        parts.push(el("h3", {}, t("summary")), el("p", {}, notes.summary || ""));
+        if ((notes.decisions || []).length) parts.push(el("h3", {}, t("decisions")), el("ul", {}, ...notes.decisions.map((d) => el("li", {}, String(d)))));
+        if ((notes.actions || []).length) parts.push(el("h3", {}, t("actions")), el("ul", {}, ...notes.actions.map((a) =>
+          el("li", {}, [a.who, a.what, a.when].filter(Boolean).join(" — ")))));
+        if ((notes.speakers || []).length) parts.push(el("h3", {}, t("speakers")), el("ul", {}, ...notes.speakers.map((s) =>
+          el("li", {}, typeof s === "string" ? s : [s.name, s.said].filter(Boolean).join(": ")))));
+        if ((notes.numbers || []).length) parts.push(el("h3", {}, t("numbers")), el("table", { class: "numbers" },
+          ...notes.numbers.map((n) => el("tr", {}, el("td", {}, n.text || ""), el("td", {}, String(n.value ?? "")),
+            el("td", { class: n.found ? "" : "bad" }, n.found ? `${t("found")} ${n.time || ""}` : t("not_found")),
+            el("td", {}, n.note || "")))));
+      } else if (!row.on) {
+        parts.push(el("p", { class: "status" }, t("no_notes")));
+      }
+      box.replaceChildren(...parts);
+    }
+
+    async function refresh() {
+      const next = await askJson(bridge, "meetings");
+      if (changed(rows, next)) {
+        rows = next;
+        if (!chosen && rows.length) chosen = rows[0].id;
+        list(); detail();
+      }
+      document.body.dataset.ready = "1";
+    }
+
+    connectBridge("meet", (next) => {
+      state = next; S = next.strings; document.documentElement.lang = next.language;
+      $("disc").replaceChildren(icon("users"));
+      $("title").textContent = t("title");
+      $("subtitle").textContent = t("subtitle");
+      if (bridge) { rows = null; refresh(); }
+    }).then((b) => { bridge = b; refresh(); setInterval(refresh, 4000); });
+  </script>
+</body>
+</html>

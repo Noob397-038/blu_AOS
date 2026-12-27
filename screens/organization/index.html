@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Organization</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* Blu's area for the company, in the design's look (screens/1920x1080/organization.png), empty until it is
+       connected: it says so, and shows nothing invented. */
+    .stage { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; overflow: hidden;
+      background: radial-gradient(ellipse at 23% 50%, #0C3150, #041321 51%, #04101C); }
+    .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image: linear-gradient(#118CEB16 1px, transparent 1px), linear-gradient(90deg, #118CEB16 1px, transparent 1px);
+      background-size: 38px 38px; mask-image: radial-gradient(ellipse at center, #0009 15%, transparent 85%); }
+    .empty { position: relative; z-index: 1; max-width: 460px; }
+    .empty .later { font: 500 11px/16px var(--font); letter-spacing: 1.2px; text-transform: uppercase; color: var(--blu-accent-soft); }
+    html[lang="bn"] .empty .later { letter-spacing: 0; text-transform: none; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-heading">
+      <span class="disc" id="disc"></span>
+      <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+    </header>
+    <section class="card stage">
+      <div class="empty">
+        <span class="empty-icon" id="empty-icon"></span>
+        <h2 id="empty-title"></h2>
+        <p class="empty-text" id="empty-body"></p>
+        <span class="later" id="later"></span>
+      </div>
+    </section>
+  </main>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="../_shared/app.js"></script>
+  <script>
+    const AREA = "organization";
+    let S = {};
+    const t = (key) => S[key] ?? key;
+    connectBridge("area", (state) => {
+      S = state.strings;
+      document.documentElement.lang = state.language;
+      $("disc").replaceChildren(icon(AREA));
+      $("empty-icon").replaceChildren(icon(AREA));
+      $("title").textContent = t(AREA);
+      $("subtitle").textContent = t(`${AREA}.subtitle`);
+      $("empty-title").textContent = t("empty");
+      $("empty-body").textContent = t(`${AREA}.body`);
+      $("later").textContent = t("later");
+      document.body.dataset.ready = "1";
+    });
+  </script>
+</body>
+</html>

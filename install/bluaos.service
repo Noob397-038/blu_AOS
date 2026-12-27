@@ -1,0 +1,46 @@
+# Blu AOS on the machine's own screen: the only session there is.
+#
+# Installed as /etc/systemd/system/bluaos.service by scripts/install.sh. It takes the first screen
+# as soon as the system is up: no login prompt, no terminal and no desktop come before it or sit
+# behind it. It runs as the ordinary account "blu" (never as root) in a real login session, so the
+# screen, the keyboard, sound and plugged-in drives are that account's to use.
+#
+# If Blu AOS stops for any reason it is started again, for as long as the machine is on.
+
+[Unit]
+Description=Blu AOS
+After=systemd-user-sessions.service systemd-logind.service dbus.service
+After=plymouth-quit.service plymouth-quit-wait.service getty@tty1.service
+After=NetworkManager.service bluetooth.service udisks2.service
+Wants=NetworkManager.service bluetooth.service
+Conflicts=getty@tty1.service
+RequiresMountsFor=/opt/bluaos
+StartLimitIntervalSec=0
+
+[Service]
+User=blu
+Group=blu
+PAMName=login
+WorkingDirectory=/opt/bluaos
+Environment=XDG_SESSION_TYPE=x11
+EnvironmentFile=-/etc/default/bluaos
+UnsetEnvironment=TERM
+
+# The first screen (and only that) is this session's.
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+
+ExecStart=/bin/sh /opt/bluaos/scripts/kiosk.sh
+Restart=always
+RestartSec=1
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

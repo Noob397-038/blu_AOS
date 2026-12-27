@@ -1,0 +1,4 @@
+land-dots.json          where the land is, as points on the globe every 1.8 degrees: sampled from Natural Earth's
+                        1:110m land (ne_110m_land.geojson, https://github.com/nvkelso/natural-earth-vector),
+                        which is in the public domain. The Performance page's globe draws the dots (screens/performance,
+                        through the bridge's globe()); the home screen's globe gave way to the nucleus in 1.1.9.0.

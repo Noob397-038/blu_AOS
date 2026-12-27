@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs the full test suite; a failing suite blocks the commit.
+# Enabled per clone with: git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+echo "pre-commit: running the full test suite..."
+# PYTHONFAULTHANDLER: if the run itself crashes (it has, now and then, as the web engine starts), say where.
+if output=$(PYTHONFAULTHANDLER=1 python3 -m unittest discover tests 2>&1); then
+    echo "$output" | tail -n 3
+    exit 0
+fi
+echo "$output" | tail -n 60
+if echo "$output" | grep -q "Fatal Python error"; then
+    echo
+    echo "pre-commit: the test run crashed; this is where:"
+    echo "$output" | sed -n '/Fatal Python error/,$p' | head -n 80
+fi
+echo
+echo "pre-commit: tests failed, commit aborted. (Bypass only with --no-verify, and say why.)"
+exit 1

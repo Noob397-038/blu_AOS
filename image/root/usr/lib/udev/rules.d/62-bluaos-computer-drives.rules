@@ -1,0 +1,17 @@
+# Blu AOS: this computer's own drives (the internal disks of the computer Blu AOS is started on, not Blu AOS's own
+# disk, not a drive plugged in) are read-only, always: the kernel refuses every write to them, whoever asks, root
+# included. Their data partitions are then mounted read-only by root (bluaos-computer-drive@.service), for Files to
+# show. Which drives these are: /usr/lib/bluaos/computer-drive. Nothing is done on the installer pendrive's start.
+# After 60-persistent-storage.rules (a partition has its GPT name, type and file system by then) and
+# 61-bluaos-own-disk.rules.
+ACTION=="remove", GOTO="bluaos_computer_end"
+SUBSYSTEM!="block", GOTO="bluaos_computer_end"
+ENV{DEVTYPE}!="disk|partition", GOTO="bluaos_computer_end"
+KERNEL=="loop*|ram*|zram*|sr*|dm-*|md*|nbd*|fd*", GOTO="bluaos_computer_end"
+PROGRAM=="/usr/lib/bluaos/computer-drive", RESULT=="computer", ENV{BLUAOS_DRIVE}="computer"
+ENV{BLUAOS_DRIVE}!="computer", GOTO="bluaos_computer_end"
+RUN+="/usr/sbin/blockdev --setro $devnode"
+ENV{DEVTYPE}=="partition", ENV{ID_FS_TYPE}=="?*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="bluaos-computer-drive@%k.service"
+ENV{DEVTYPE}=="disk", ENV{ID_PART_TABLE_TYPE}=="", ENV{ID_FS_TYPE}=="?*", TAG+="systemd", \
+  ENV{SYSTEMD_WANTS}+="bluaos-computer-drive@%k.service"
+LABEL="bluaos_computer_end"

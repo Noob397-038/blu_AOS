@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Music</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* Music: the person's own music (Home's Music folder, and BLU_FILES/Music on the SSD), by folder, and what is
+       playing. Laid out as File Manager is: where at the left, the folder in the middle, what is playing at the right.
+       Playing goes on when this window is closed (bluaos/music.py keeps it). */
+    html, body { height: 100%; }
+    .page { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; }
+    .panes { display: grid; grid-template-columns: 222px minmax(0, 1fr) 298px; grid-template-rows: minmax(0, 1fr); gap: 12px; min-height: 0; }
+    /* The left: where music is played from */
+    .side { padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+    .side .eyebrow { padding: 4px 12px 6px; }
+    #roots { display: flex; flex-direction: column; gap: 0; }
+    #roots button { justify-content: flex-start; height: 44px; padding: 0 11px; gap: 10px; border-color: transparent; background: transparent;
+      color: #A9C2D5; font-weight: 400; font-size: 12px; border-radius: 7px; text-align: start; }
+    #roots button .icon { width: 15px; height: 15px; }
+    #roots button .words { display: flex; flex-direction: column; gap: 2px; line-height: 15px; }
+    #roots button .words small { font-size: 10.5px; color: var(--text-3); }
+    #roots button:hover:not([disabled]) { background: #0C2940; border-color: transparent; }
+    #roots button[aria-pressed="true"] { background: #0E3554; color: #fff; font-weight: 500; }
+    .side .hint { padding: 10px 12px 0; font-size: 11px; line-height: 16px; color: var(--text-3); }
+    /* The middle: the folder */
+    .folder { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; }
+    .toolbar { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); flex: none; }
+    .toolbar button.square { width: 46px; height: 38px; padding: 0; }
+    #crumbs { display: flex; align-items: center; gap: 2px; height: 38px; padding: 0 6px; min-width: 0; flex: 0 1 auto;
+      border: 1px solid #1F638D; background: #0B2740; border-radius: 7px; overflow: hidden; }
+    #crumbs > .icon { margin: 0 4px 0 6px; color: var(--blu-accent-soft); }
+    #crumbs button { height: 30px; padding: 0 6px; background: transparent; border-color: transparent; color: var(--text-2); font-weight: 500;
+      white-space: nowrap; }
+    #crumbs button:hover:not([disabled]) { background: var(--hover); color: var(--blu-text); border-color: transparent; }
+    #crumbs button:last-of-type { color: var(--blu-text); }
+    #crumbs .sep { width: 12px; height: 12px; color: var(--text-3); margin: 0 2px; }
+    #crumbs .root { display: inline-flex; align-items: center; gap: 0; }
+    .toolbar #play-all, .toolbar #shuffle-all { height: 38px; }
+    .toolbar #play-all { margin-inline-start: auto; }
+    #play-all { background: var(--accent-deep); border-color: var(--blu-accent); }
+    #list { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 12px 12px; }
+    .row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%;
+      height: 44px; padding: 0 12px; justify-content: stretch; text-align: start; border-color: transparent; background: transparent;
+      border-radius: 8px; font-weight: 400; color: var(--blu-text); }
+    .row + .row { margin-top: 2px; }
+    .row:hover:not([disabled]) { background: #0B2740; border-color: #1A3B55; }
+    .row .icon { width: 16px; height: 16px; color: var(--blu-accent-soft); }
+    .row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+    .row .name .by { margin-left: 10px; font-size: 12px; color: var(--text-2); }
+    .row.playing .name .by { color: #B9DDF5; font-weight: 400; }
+    .row .kind { font: 500 10.5px/1 var(--mono); letter-spacing: .4px; color: var(--text-3); text-transform: uppercase; }
+    .row.folder-row .kind { font-family: var(--font); letter-spacing: 0; text-transform: none; }
+    .row.playing { background: #0A2F53; border-color: #249CF0; }
+    .row.playing .name { color: #fff; font-weight: 500; }
+    .row.playing .icon { color: #8FD3FF; }
+    .empty-note { max-width: 420px; margin: 0 auto; text-align: center; font-size: 12px; line-height: 18px; color: var(--text-2); }
+    /* The right: what is playing */
+    .now { display: flex; flex-direction: column; gap: 14px; padding: 16px; min-height: 0; overflow-y: auto; }
+    .now > h2 { display: flex; align-items: center; gap: 9px; }
+    .now > h2 .icon { color: var(--blu-accent); }
+    .record { position: relative; width: 196px; height: 196px; margin: 0 auto 2px; flex: none; }
+    .record > .icon { position: absolute; z-index: 1; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+      color: #EAF6FF; stroke-width: 1.9; }
+    .disc-art { position: absolute; inset: 0; border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 50%, #0D3E6C 0 22%, transparent 22.5%),
+        repeating-radial-gradient(circle at 50% 50%, #071B2C 0 2px, #0A2236 2px 4px),
+        #071B2C;
+      border: 1px solid #1B4664; box-shadow: 0 0 0 6px #06182680, 0 0 42px #139BFF1F;
+      animation: turn 14s linear infinite; animation-play-state: paused; }
+    .disc-art.on { animation-play-state: running; }
+    .disc-art::after { content: ""; position: absolute; inset: 36%; border-radius: 50%;
+      background: radial-gradient(circle at 38% 34%, #6FC4FF, #1677D2 58%, #0B4A8C); box-shadow: 0 0 26px #139BFF55; }
+    .disc-art .shine { position: absolute; inset: 0; border-radius: 50%;
+      background: conic-gradient(from 30deg, transparent 0 12%, #8FD3FF14 16%, transparent 22% 62%, #8FD3FF0F 66%, transparent 72%); }
+    @keyframes turn { to { transform: rotate(1turn); } }
+    .playing-title { text-align: center; min-height: 44px; }
+    .playing-title .title { font-size: 16px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+    .playing-title .where { margin-top: 3px; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+    .seek { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
+    .seek .time { font: 500 12px/1 var(--mono); color: var(--text-2); font-variant-numeric: tabular-nums; }
+    .seek .time:last-child { text-align: end; }
+    .seek input { min-width: 0; }
+    .controls { display: flex; align-items: center; justify-content: center; gap: 10px; }
+    .controls button { width: 40px; height: 40px; padding: 0; border-radius: 50%; background: transparent; border-color: #1A3B55; }
+    .controls button .icon { width: 18px; height: 18px; }
+    .controls #toggle { width: 56px; height: 56px; background: var(--accent-deep); border-color: var(--blu-accent); }
+    .controls #toggle .icon { width: 22px; height: 22px; }
+    .controls #toggle .icon.filled, .controls #previous .icon, .controls #next .icon { fill: currentColor; }
+    .controls button[aria-pressed="true"] { color: #8FD3FF; border-color: #249CF0; background: #0A2F53; }
+    .controls button[aria-pressed="true"]::after { content: ""; position: absolute; }
+    .volume { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
+    .volume #volume-icon { display: grid; place-items: center start; }
+    .volume .icon { color: var(--text-2); }
+    .volume input { min-width: 0; height: 18px; }
+    .volume input::-webkit-slider-runnable-track { height: 4px;
+      background: linear-gradient(to right, #4F7FA3 var(--at), color-mix(in srgb, var(--blu-accent) 12%, var(--blu-panel)) var(--at)); }
+    .volume input::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4px; }
+    .upnext { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; min-height: 0; }
+    .upnext .eyebrow { padding: 0; }
+    #upnext { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+    #upnext li { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0; font-size: 12px; color: var(--text-2);
+      border-radius: 6px; min-width: 0; }
+    #upnext li span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #upnext li .n { font: 500 11.5px/1 var(--mono); color: var(--text-2); min-width: 16px; flex: none; }
+    .upnext .none { font-size: 12px; color: var(--text-3); padding: 2px 0; }
+    .status { margin: 8px 12px 0; }
+    @media (max-height: 820px) {
+      .page { padding: 14px 16px; gap: 10px; }
+      .record { width: 150px; height: 150px; }
+      .now { gap: 10px; padding: 14px; }
+    }
+    @media (max-width: 1250px) {
+      .panes { grid-template-columns: 200px minmax(0, 1fr) 300px; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header class="page-heading">
+    <span class="disc" id="disc"></span>
+    <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+  </header>
+  <div class="panes">
+    <nav class="card side">
+      <div class="eyebrow" id="h-roots"></div>
+      <div id="roots"></div>
+      <p class="hint" id="roots-hint"></p>
+    </nav>
+    <section class="card folder">
+      <div class="toolbar">
+        <button class="square" id="up"></button>
+        <div id="crumbs"></div>
+        <button id="play-all"></button>
+        <button id="shuffle-all"></button>
+      </div>
+      <div class="status" id="status" role="status"></div>
+      <div id="list"></div>
+    </section>
+    <aside class="card now" aria-live="polite">
+      <h2><span data-icon="music"></span><span id="h-now"></span></h2>
+      <div class="record"><div class="disc-art" id="art"><span class="shine"></span></div><span data-icon="music"></span></div>
+      <div class="playing-title"><div class="title" id="now-title"></div><div class="where" id="now-where"></div></div>
+      <div class="seek"><span class="time" id="at"></span><input type="range" id="seek" min="0" max="1" step="0.1" value="0"><span class="time" id="length"></span></div>
+      <div class="controls">
+        <button id="shuffle" aria-pressed="false"></button>
+        <button id="previous"></button>
+        <button id="toggle"></button>
+        <button id="next"></button>
+        <button id="repeat" aria-pressed="false"></button>
+      </div>
+      <div class="volume"><span id="volume-icon"></span><input type="range" id="volume" min="0" max="100" step="1" value="80"><span></span></div>
+      <div class="upnext"><div class="eyebrow" id="h-next"></div><ol id="upnext"></ol></div>
+    </aside>
+  </div>
+</div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="../_shared/app.js"></script>
+<script>
+  let bridge, state = { strings: {}, language: "en", music: { roots: [], status: "stopped", track: null, next: [] } };
+  let root = "home", path = "", listing = { folders: [], tracks: [], crumbs: [] }, seeking = false;
+  const t = (key) => state.strings[key] ?? key;
+  const m = () => state.music;
+  const number = (n) => new Intl.NumberFormat(locale(state)).format(n);
+  const FOLDER = "Music";                 // the folder's own name on the disk, in every language
+
+  function clock(seconds) {
+    if (seconds === null || seconds === undefined || !isFinite(seconds)) return "–:––";
+    const s = Math.max(0, Math.floor(seconds)), mins = Math.floor(s / 60), secs = String(s % 60).padStart(2, "0");
+    return (state.language === "bn" ? number(mins) + ":" + secs.replace(/\d/g, (d) => number(+d)) : `${mins}:${secs}`);
+  }
+  function setStatus(message, isError = false) {
+    $("status").textContent = message;
+    $("status").className = "status" + (isError ? " err" : "");
+  }
+
+  // ---- where music is played from ----
+  function renderRoots() {
+    $("roots").replaceChildren(...m().roots.map((r) => {
+      const button = el("button", { dataset: { root: r.id }, "aria-pressed": String(r.id === root), onclick: () => go(r.id, "") },
+        icon(r.id === "home" ? "home" : "storage"),
+        el("span", { class: "words" }, el("span", {}, r.id === "home" ? t("root.home") : r.name), el("small", {}, FOLDER)));
+      return button;
+    }));
+    $("roots-hint").textContent = t(m().roots.some((r) => r.id === "files") ? "roots.hint" : "roots.hint.home");
+  }
+
+  // ---- the folder ----
+  function renderList() {
+    const here = m().roots.find((r) => r.id === root);
+    const crumbs = [icon("music"), el("button", { class: "root", dataset: { path: "" }, onclick: () => go(root, "") },
+      ...(here ? [here.id === "home" ? t("root.home") : here.name, icon("chevron-right", { class: "sep" }), FOLDER] : []))];
+    for (const crumb of listing.crumbs ?? []) {
+      crumbs.push(icon("chevron-right", { class: "sep" }), el("button", { dataset: { path: crumb.path }, onclick: () => go(root, crumb.path) }, crumb.name));
+    }
+    $("crumbs").replaceChildren(...crumbs);
+    $("up").disabled = !path;
+    const tracks = listing.tracks ?? [];
+    $("play-all").disabled = $("shuffle-all").disabled = !tracks.length;
+    const playing = m().track ? m().track.id : "";
+    const rows = [
+      ...(listing.folders ?? []).map((f) => el("button", { class: "row folder-row", dataset: { path: f.path, kind: "folder" },
+        onclick: () => go(root, f.path) }, icon("folder"), el("span", { class: "name" }, f.name), el("span", { class: "kind" }, t("folder")))),
+      ...tracks.map((tr) => el("button", { class: "row track" + (tr.id === playing ? " playing" : ""), dataset: { id: tr.id, kind: "track" },
+        title: tr.name, onclick: () => playTrack(tr) },
+        icon(tr.id === playing && m().status === "playing" ? "playing" : "music"),
+        el("span", { class: "name" }, tr.title, tr.artist ? el("span", { class: "by" }, tr.artist) : ""),
+        el("span", { class: "kind" }, tr.format))),
+    ];
+    if (!rows.length) {
+      $("list").replaceChildren(emptyState(t(path ? "empty" : "empty.root"), "music"),
+        path ? "" : el("p", { class: "empty-note" }, t("empty.how")));
+    } else {
+      $("list").replaceChildren(...rows);
+    }
+  }
+
+  async function go(toRoot, toPath) {
+    const result = await askJson(bridge, "list", toRoot, toPath);
+    if (!result.ok) {
+      if (toRoot !== "home" || toPath) return go("home", "");      // gone (the SSD unplugged): back to Home's music
+      listing = { folders: [], tracks: [], crumbs: [] };
+    } else {
+      root = result.root; path = result.path; listing = result;
+    }
+    renderRoots(); renderList();
+  }
+
+  async function playTrack(tr) {
+    const result = await askJson(bridge, "play", tr.id);
+    setStatus(result.ok ? "" : t("error." + result.error), !result.ok);
+  }
+
+  // ---- what is playing ----
+  function renderNow() {
+    const now = m(), track = now.track;
+    const on = now.status === "playing";
+    $("art").classList.toggle("on", on);
+    $("now-title").textContent = track ? track.title : t("nothing");
+    const where = track ? [track.artist, track.album || track.folder_name].filter(Boolean).join(" · ") : t("nothing.hint");
+    $("now-where").textContent = where;
+    if (!seeking) {
+      $("seek").max = String(now.duration || 1);
+      $("seek").value = String(Math.min(now.position || 0, now.duration || 0));
+    }
+    $("seek").disabled = !track || !now.duration;
+    $("seek").style.setProperty("--at", `${now.duration ? Math.min(100, (100 * (seeking ? +$("seek").value : now.position)) / now.duration) : 0}%`);
+    $("at").textContent = clock(track ? (seeking ? +$("seek").value : now.position) : null);
+    $("length").textContent = clock(track ? now.duration : null);
+    $("toggle").replaceChildren(icon(on ? "pause" : "play", { filled: true }));
+    $("toggle").title = t(on ? "action.pause" : "action.play");
+    $("toggle").disabled = !track;
+    $("previous").disabled = $("next").disabled = !track;
+    $("shuffle").setAttribute("aria-pressed", String(now.shuffle));
+    $("repeat").setAttribute("aria-pressed", String(now.repeat !== "off"));
+    $("repeat").replaceChildren(icon(now.repeat === "one" ? "repeat-one" : "repeat"));
+    $("repeat").title = t("repeat." + now.repeat);
+    $("volume").value = String(Math.round(now.volume * 100));
+    $("volume").style.setProperty("--at", `${Math.round(now.volume * 100)}%`);
+    $("volume-icon").replaceChildren(icon(now.volume === 0 ? "muted" : now.volume < 0.5 ? "volume-low" : "sound"));
+    const next = now.next ?? [];
+    $("upnext").replaceChildren(...next.slice(0, 8).map((n, i) => el("li", {}, el("span", { class: "n" }, number(i + 1)), el("span", {}, n.title))));
+    if (!next.length) $("upnext").replaceChildren(el("li", { class: "none" }, t(track ? "next.none" : "next.empty")));
+    document.querySelectorAll("#list .row.track").forEach((row) => {
+      const playing = track && row.dataset.id === track.id;
+      row.classList.toggle("playing", Boolean(playing));
+      row.querySelector(".icon").replaceWith(icon(playing && on ? "playing" : "music"));
+    });
+  }
+
+  function render() {
+    document.documentElement.lang = state.language;
+    document.title = t("title");
+    $("title").textContent = t("title");
+    $("subtitle").textContent = t("subtitle");
+    $("disc").replaceChildren(icon("music"));
+    $("h-roots").textContent = t("roots");
+    $("h-next").textContent = t("next");
+    $("h-now").textContent = t("now");
+    $("up").title = t("up"); $("up").replaceChildren(icon("back"));
+    setFace($("play-all"), "play", t("action.play_all"));
+    setFace($("shuffle-all"), "shuffle", t("action.shuffle_all"));
+    $("shuffle").replaceChildren(icon("shuffle")); $("shuffle").title = t("shuffle");
+    $("previous").replaceChildren(icon("previous")); $("previous").title = t("action.previous");
+    $("next").replaceChildren(icon("next")); $("next").title = t("action.next");
+    $("seek").setAttribute("aria-label", t("seek"));
+    $("volume").setAttribute("aria-label", t("volume"));
+    renderRoots(); renderList(); renderNow();
+  }
+
+  document.querySelectorAll("[data-icon]").forEach((slot) => slot.replaceWith(icon(slot.dataset.icon)));
+  $("up").onclick = () => { const parts = path.split("/"); parts.pop(); go(root, parts.join("/")); };
+  $("play-all").onclick = () => askJson(bridge, "playFolder", root, path, false);
+  $("shuffle-all").onclick = () => askJson(bridge, "playFolder", root, path, true);
+  $("toggle").onclick = () => askJson(bridge, "toggle");
+  $("previous").onclick = () => askJson(bridge, "previous");
+  $("next").onclick = () => askJson(bridge, "next");
+  // Shuffle and repeat show what they are at once; the player's own word follows.
+  $("shuffle").onclick = () => { state.music.shuffle = !m().shuffle; renderNow(); askJson(bridge, "setShuffle", m().shuffle); };
+  $("repeat").onclick = () => {
+    state.music.repeat = { off: "all", all: "one", one: "off" }[m().repeat] || "off";
+    renderNow();
+    askJson(bridge, "setRepeat", m().repeat);
+  };
+  $("seek").addEventListener("input", () => { seeking = true; renderNow(); });
+  $("seek").addEventListener("change", async () => { await askJson(bridge, "seek", +$("seek").value); seeking = false; });
+  $("volume").addEventListener("input", () => {
+    $("volume").style.setProperty("--at", `${$("volume").value}%`);
+    askJson(bridge, "setVolume", +$("volume").value / 100);
+  });
+  document.addEventListener("keydown", (e) => {
+    // Space plays or pauses, but not on a control that Space presses (a button, a slider, a field): there it is the
+    // control's.
+    if (e.key === " " && !e.target.closest("input, button, select, textarea, a, [tabindex]")) {
+      e.preventDefault(); askJson(bridge, "toggle");
+    }
+  });
+
+  connectBridge("music", (s) => {
+    const before = state.music, language = state.language;
+    state = { ...state, ...s };
+    if (!bridge) return;
+    if (s.language !== language) { render(); return; }
+    if (JSON.stringify((before.roots || []).map((r) => r.id)) !== JSON.stringify(s.music.roots.map((r) => r.id))) {
+      if (!s.music.roots.some((r) => r.id === root)) go("home", ""); else renderRoots();
+    }
+    if (before.track?.id !== s.music.track?.id || before.status !== s.music.status) renderList();
+    renderNow();
+  }).then(async (b) => {
+    bridge = b;
+    render();
+    await go(m().track ? m().track.root : "home", m().track ? m().track.folder : "");
+    document.body.dataset.ready = "1";
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Blu AOS
+Description=Blu AOS from the first picture: the boot animation's sky, card and rings, and Blu AOS's own messages.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/bluaos
+ScriptFile=/usr/share/plymouth/themes/bluaos/bluaos.script

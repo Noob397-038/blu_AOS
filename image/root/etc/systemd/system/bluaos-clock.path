@@ -1,0 +1,11 @@
+# The zone the person chose (the shell writes it, bluaos/clock.py): the hardware clock is read again in it.
+
+[Unit]
+Description=Blu AOS: the zone the time is read in
+
+[Path]
+PathChanged=/var/lib/bluaos/clock/zone
+Unit=bluaos-clock.service
+
+[Install]
+WantedBy=paths.target

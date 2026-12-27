@@ -1,0 +1,24 @@
+# The system's clock, from this computer's hardware clock read as the computer keeps it: in local time on a computer
+# with Windows on an internal disk (Windows keeps it so), in UTC on any other (bluaos/clock.py). The hardware clock is
+# never written. At every start, before the network's time (chrony), the shell and the installer read the time; and
+# again whenever the person chooses another zone (bluaos-clock.path), until the network's time is in.
+
+[Unit]
+Description=Blu AOS: the time, from this computer's hardware clock
+DefaultDependencies=no
+After=systemd-udev-trigger.service
+Before=time-set.target chrony.service bluaos.service bluaos-installer.service shutdown.target
+Wants=time-set.target
+Conflicts=shutdown.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/bluaos
+ExecStart=/usr/bin/python3 -S -m bluaos.clock apply
+TimeoutStartSec=30
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=sysinit.target

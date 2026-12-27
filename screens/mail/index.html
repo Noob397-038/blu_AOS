@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mail</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    /* Blu's mail (bluaos/mailbox.py): whether it is connected, the mails waiting for their time (each can be cancelled),
+       and every mail Blu sent, newest first: to whom, when, why, and whether it went. Nothing here is the shell's own
+       word: it is what Blu's messenger says. */
+    .status { display: flex; align-items: center; gap: 14px; }
+    .status > div { flex: 1; min-width: 0; }
+    .status b { display: block; font-size: 14px; }
+    .status span { font-size: 12px; color: var(--text-2); }
+    .lists { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+    h2 { font-size: 13px; margin: 4px 0 0; color: var(--text-2); font-weight: 500; }
+    .mail { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+    .mail .subject { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+    .mail .meta { font-size: 11.5px; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 10px; }
+    .mail .preview { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); white-space: pre-wrap; max-height: 90px;
+      overflow: hidden; }
+    .mail .failed { color: var(--blu-danger); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-heading">
+      <span class="disc" id="disc"></span>
+      <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+    </header>
+    <div class="card status" id="status"></div>
+    <section class="lists">
+      <h2 id="h-waiting"></h2><div id="waiting"></div>
+      <h2 id="h-sent"></h2><div id="sent"></div>
+    </section>
+  </main>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="../_shared/app.js"></script>
+  <script>
+    let S = {}, state = {}, bridge = null;
+    const t = (key) => S[key] ?? key;
+    const who = (list) => (list || []).join(", ") || "—";
+    const why = (w) => S["why." + w] ?? w ?? "";
+
+    function render() {
+      document.documentElement.lang = state.language || "en";
+      $("disc").replaceChildren(icon("mail"));
+      $("title").textContent = t("title");
+      $("subtitle").textContent = t("subtitle");
+      const connected = state.ok && state.state === "connected";
+      const line = !state.ok ? t("status.no_blu") : connected ? t("status.connected").replace("{address}", state.address)
+        : state.state === "not-set-up" ? t("status.not_connected") : t("status.refused").replace("{why}", state.state || "");
+      const open = el("button", { onclick: () => bridge && bridge.openAccounts() }, t("status.accounts"));
+      $("status").replaceChildren(el("span", { class: "tile" }, icon(connected ? "check" : "warning")),
+        el("div", {}, el("b", {}, line), el("span", {}, t("status.hint"))), open);
+      $("h-waiting").textContent = t("waiting");
+      $("h-sent").textContent = t("sent");
+      $("waiting").replaceChildren(...((state.scheduled || []).length ? state.scheduled.map((m) =>
+        el("article", { class: "card mail", dataset: { ref: m.ref } },
+          el("div", { class: "subject" }, m.subject || ""),
+          el("button", { class: "danger", onclick: async () => { await ask(bridge, "cancel", m.ref); } }, t("cancel")),
+          el("div", { class: "meta" }, el("span", {}, t("to") + " " + who(m.to)), el("span", {}, t("at") + " " + m.at),
+            el("span", {}, why(m.why))),
+          el("div", { class: "preview" }, m.preview || ""))) : [el("p", { class: "muted" }, t("waiting.none"))]));
+      $("sent").replaceChildren(...((state.sent || []).length ? state.sent.map((m) =>
+        el("article", { class: "card mail" },
+          el("div", { class: "subject" }, m.subject || ""),
+          m.ok ? mark(t("went"), "good") : mark(t("not_sent"), "bad"),
+          el("div", { class: "meta" }, el("span", {}, t("to") + " " + who(m.to)), el("span", {}, m.when || ""),
+            el("span", {}, why(m.why)), m.ok ? null : el("span", { class: "failed" }, m.error || "")),
+          el("div", { class: "preview" }, m.preview || ""))) : [el("p", { class: "muted" }, t("sent.none"))]));
+      document.body.dataset.ready = "1";
+    }
+
+    connectBridge("mail", (next) => { state = next; S = next.strings; render(); })
+      .then((b) => { bridge = b; b.refresh(); });
+  </script>
+</body>
+</html>

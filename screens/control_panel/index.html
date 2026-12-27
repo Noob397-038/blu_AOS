@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>System Information</title>
+  <link rel="stylesheet" href="../_shared/app.css">
+  <style>
+    html, body { height: 100%; }
+    .page-heading { justify-content: space-between; }
+    .page-heading .leading { display: flex; align-items: center; gap: 12px; }
+    .page-heading .actions { display: flex; align-items: center; gap: 10px; }
+    .health { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 1px solid #145F5A; border-radius: 5px;
+      background: #082C2B; color: var(--blu-success); font-size: 11px; }
+    .health .icon { width: 12px; height: 12px; }
+    /* The design's System Information: the machine at a glance, in three rows of panels */
+    #device.on { display: grid; grid-template-rows: 1.17fr 1fr .78fr; gap: 12px; overflow-y: auto; }
+    .row-1, .row-2, .row-3 { display: grid; gap: 12px; }
+    .row-1 { grid-template-columns: 1.15fr repeat(var(--n, 3), 1fr); }
+    .row-2 { grid-template-columns: repeat(var(--n, 3), 1fr); }
+    .row-3 { grid-template-columns: repeat(var(--n, 3), 1fr); }
+    .spec { padding: 15px; min-width: 0; }
+    .spec h2 { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 0; }
+    .spec h2 .icon { color: var(--blu-accent); width: 22px; height: 22px; stroke-width: 1.6; }
+    .spec-list { margin-top: 15px; display: grid; gap: 0; }
+    .spec-item { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; border-bottom: 1px solid #193B51;
+      padding: 9px 0 10px; min-width: 0; }
+    .spec-item span { color: var(--text-2); white-space: nowrap; }
+    .spec-item b { font-weight: 500; text-align: end; overflow-wrap: anywhere; }
+    .machine { display: flex; gap: 16px; padding: 16px; min-width: 0; }
+    .machine .picture { width: 150px; flex: none; border-radius: 10px; border: 1px solid #1F638D; display: grid; place-items: center;
+      background: radial-gradient(circle at 50% 45%, #0E4C80 0, #061A2C 75%); box-shadow: 0 0 22px #139BFF1F inset; }
+    .machine .picture .icon { width: 72px; height: 72px; color: var(--blu-accent-soft); stroke-width: 1.2; }
+    .machine .words { flex: 1; min-width: 0; }
+    .machine h2 { font-size: 20px; line-height: 26px; margin: 2px 0 10px; overflow-wrap: anywhere; }
+    .machine .muted { font-size: 11.5px; }
+    .machine .badge { margin-top: 8px; }
+    .rings { display: flex; justify-content: space-around; gap: 10px; margin-top: 16px; }
+    .unit { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 11px; color: var(--text-2); }
+    .ring { --pct: 0%; width: 66px; height: 66px; padding: 7px; border-radius: 50%; position: relative;
+      background: conic-gradient(var(--blu-accent) var(--pct), #0E2C40 0); box-shadow: 0 0 15px #0777C026; }
+    .ring::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: #061624; }
+    .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--blu-text); }
+    .spec .none { font-size: 11.5px; color: var(--text-2); margin-top: 13px; }
+    /* 1366 x 768, or a window not maximised: everything still in one view, as the design's compact desktop */
+    @media (max-height: 820px) {
+      .page { padding: 14px 16px; gap: 10px; }
+      #device.on, .row-1, .row-2, .row-3 { gap: 10px; }
+      .spec, .machine { padding: 11px 13px; }
+      .spec h2 .icon { width: 16px; height: 16px; }
+      .spec-list { margin-top: 9px; }
+      .spec-item { padding: 5px 0 6px; }
+      .machine .picture { width: 118px; }
+      .machine .picture .icon { width: 54px; height: 54px; }
+      .machine h2 { font-size: 16px; line-height: 21px; }
+      .rings { margin-top: 8px; }
+      .ring { width: 54px; height: 54px; padding: 6px; }
+    }
+    @media (max-width: 1250px) {
+      .row-1, .row-2, .row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    section { display: none; flex: 1; min-height: 0; overflow-y: auto; flex-direction: column; gap: 16px; }
+    section.on { display: flex; animation: arrive var(--slow) var(--ease) both; }
+    section > .scroll { flex: 0 1 auto; }
+    .card, .list, #ops, #backup-box { max-width: 820px; }
+    #ops, #backup-box { display: flex; flex-direction: column; gap: 12px; }
+    #ops h2, #backup-box h2, .card h2 { margin: 8px 0 0; }
+    .card > dl + h2 { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+    .dept-head { font-weight: 600; background: color-mix(in srgb, var(--blu-text) 3%, transparent); }
+    .agent .name { min-width: 0; font-weight: 500; display: flex; flex-direction: column; gap: 2px; }
+    .agent .name .detail, .agent .name .danger { font-weight: 400; }
+    .agent.off .name { color: var(--text-3); }
+    .agent button, .dept-head button { height: 30px; padding: 0 11px; flex: none; }
+    .agent > .muted { font-size: 12.5px; white-space: nowrap; }
+    .rows { margin: 12px -20px -20px; border-top: 1px solid var(--line); }
+    .rows .agent { padding-inline: 20px; }
+    #parts-head, #parts-list { max-width: 820px; }
+    #parts-head { display: flex; flex-direction: column; gap: 8px; }
+    #parts-head .name { font-weight: 600; }
+    .parts-kind { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: 13px; font-weight: 600;
+      color: var(--text-2); }
+    .event { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+    .event .icon { margin-top: 3px; }
+    #tamper-none { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    #backup-box .card .row { margin-top: 16px; }
+    #confirm-text { font-size: 15px; line-height: 22px; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header class="page-heading">
+    <div class="leading">
+      <span class="disc" id="disc"></span>
+      <div><h1 id="title"></h1><div class="subtitle" id="subtitle"></div></div>
+    </div>
+    <div class="actions"><span class="health" id="health" hidden></span><span class="attention" id="attention"></span><button id="copy"></button></div>
+  </header>
+  <div class="tabs pills" id="tabs"></div>
+  <div class="status" id="status" role="status"></div>
+
+  <section id="device"><div class="row-1" id="row-1"></div><div class="row-2" id="row-2"></div><div class="row-3" id="row-3"></div></section>
+  <section id="parts"><div class="parts-head" id="parts-head"></div><div class="scroll" id="parts-list"></div></section>
+  <section id="licence"><div class="card" id="licence-card"></div></section>
+  <section id="operations"><div id="ops"></div></section>
+  <section id="connections"><div class="list" id="connections-list"></div></section>
+  <section id="security"><div class="card" id="security-card"></div></section>
+  <section id="backup"><div id="backup-box"></div></section>
+  <section id="updates"><div class="scroll" id="updates-list"></div></section>
+  <section id="audit"><div class="scroll" id="audit-list"></div></section>
+</div>
+<div class="scrim" id="scrim">
+  <div class="dialog" role="dialog" aria-modal="true">
+    <div id="confirm-text"></div>
+    <div class="row"><button id="confirm-cancel"></button><button id="confirm-ok" class="primary"></button></div>
+  </div>
+</div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="../_shared/app.js"></script>
+<script>
+  let bridge, state = { strings: {}, language: "en", timezone: "UTC" };
+  let snap = null, tab = "device", confirmAction = null, hw = null, live = null, machineParts = null;
+  const TABS = ["device", "parts", "licence", "operations", "connections", "security", "backup", "updates", "audit"];
+  const t = (key) => state.strings[key] ?? key;
+  const errorText = (code) => t("error." + code) !== "error." + code ? t("error." + code) : t("error.failed");
+  const num = (n) => new Intl.NumberFormat(locale(state)).format(n);
+
+  async function act(method, ...args) {
+    const result = await askJson(bridge, method, ...args);
+    $("status").textContent = result.ok ? "" : errorText(result.error);
+    $("status").className = "status" + (result.ok ? "" : " err");
+    await refresh(true);
+    return result;
+  }
+
+  const button = (label, action, onclick, disabled = false) =>
+    el("button", { dataset: { action }, onclick, ...(disabled ? { disabled: "" } : {}) }, label);
+  const badge = (text, danger) => mark(text, danger ? "bad" : "");
+  const TAB_ICONS = { device: "device", parts: "parts", licence: "licence", operations: "operations", connections: "connections",
+    security: "shield", backup: "backup", updates: "updates", audit: "audit" };
+  const bar = (used, total) => el("div", { class: "bar" }, el("div", { style: `width:${total ? Math.min(100, used / total * 100) : 0}%` }));
+
+  function duration(seconds) {
+    const d = Math.floor(seconds / 86400), h = Math.floor(seconds % 86400 / 3600), m = Math.floor(seconds % 3600 / 60);
+    return [d ? `${num(d)} ${t("unit.day")}` : null, `${num(h)} ${t("unit.hour")}`, `${num(m)} ${t("unit.minute")}`]
+      .filter(Boolean).join(" ");
+  }
+
+  // ---- the machine at a glance: only what it says about itself, nothing made up ----
+  const digits = (text) => state.language === "bn" ? String(text).replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]) : String(text);
+  const pct = (share) => share === null || share === undefined ? null : digits(`${Math.round(share * 100)}%`);
+  function rate(n) {
+    const units = ["B/s", "KiB/s", "MiB/s", "GiB/s"];
+    let value = n || 0, i = 0;
+    while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
+    return digits(`${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`);
+  }
+  const celsius = (c) => c === null || c === undefined ? null : digits(`${Math.round(c)} °C`);
+
+  function spec(key, glyph, title, rows) {
+    const shown = rows.filter(([, value]) => value !== null && value !== undefined && value !== "");
+    return el("div", { class: "card spec", dataset: { card: key } }, el("h2", {}, icon(glyph), t(title)),
+      el("div", { class: "spec-list" }, ...shown.map(([label, value, data]) =>
+        el("div", { class: "spec-item", dataset: { key: data || label.split(".").pop() } }, el("span", {}, t(label)), el("b", {}, value)))));
+  }
+
+  function ring(label, share) {
+    return el("div", { class: "unit", dataset: { ring: label } },
+      el("div", { class: "ring", style: `--pct:${Math.round(share * 100)}%` }, el("b", {}, pct(share))), t("sys." + label));
+  }
+
+  function renderDevice() {
+    const d = snap.device, h = hw || {}, now = (live && live.now) || {};
+    const machine = h.device || {}, cpu = h.processor || {}, mem = h.memory || {}, disk = h.storage || {}, net = h.network || {};
+    const screen = h.display || {}, chip = (h.graphics || [])[0];
+    const busy = (live && live.gpu !== undefined) ? live.gpu : chip?.busy ?? null;
+    const maker = [machine.vendor, machine.model].filter(Boolean).join(" ");
+    const kind = machine.kind ? t("sys." + machine.kind) : null;
+    const cards1 = [
+      el("div", { class: "card machine", dataset: { card: "machine" } },
+        el("div", { class: "picture" }, icon("device")),
+        el("div", { class: "words" },
+          el("h2", {}, maker || t("sys.this")),
+          el("div", { class: "muted" }, [kind, t("sys.this")].filter(Boolean).join(" · ")),
+          snap.attention ? null : mark(t("ready"), "good"),
+          el("div", { class: "spec-list" }, ...[["sys.name", h.name], ["sys.kind", kind], ["device.product", d.product_number || null, "product"],
+            ["device.uptime", duration(d.uptime_seconds), "uptime"]].filter(([, v]) => v).map(([label, value, data]) =>
+            el("div", { class: "spec-item", dataset: { key: data || label.split(".").pop() } }, el("span", {}, t(label)), el("b", {}, value)))))),
+      spec("processor", "cpu", "sys.processor", [
+        ["sys.model", cpu.model], ["sys.cores", cpu.cores ? digits(t("sys.cores_threads").replace("{cores}", cpu.cores).replace("{threads}", cpu.threads))
+          : cpu.threads ? digits(t("sys.threads").replace("{threads}", cpu.threads)) : null],
+        ["sys.utilization", pct(now.cpu)], ["device.temperature", celsius(d.temperature_c ?? cpu.temperature), "temperature"],
+        ["sys.clock", (live && live.ghz) || cpu.ghz ? digits(`${(live && live.ghz) || cpu.ghz} GHz`) : null]]),
+      chip ? spec("graphics", "gpu", "sys.graphics", [
+        ["sys.type", t(chip.separate ? "sys.separate" : "sys.integrated")], ["sys.chip", [chip.vendor, chip.name].filter(Boolean).join(" ")],
+        ["sys.driver", chip.driver], ["sys.gmemory", chip.memory ? formatBytes(chip.memory, state) : null], ["sys.utilization", pct(busy)]]) : null,
+      spec("memory", "memory", "sys.memory", [
+        ["sys.total", formatBytes(d.memory_total, state)], ["sys.in_use", formatBytes(d.memory_used, state)],
+        ["sys.available", formatBytes(Math.max(d.memory_total - d.memory_used, 0), state)],
+        ["sys.swap", mem.swap ? formatBytes(mem.swap, state) : null], ["sys.utilization", pct(d.memory_total ? d.memory_used / d.memory_total : null)]]),
+    ].filter(Boolean);
+    const cards2 = [
+      spec("storage", "storage", "sys.storage", [
+        ["sys.drive", disk.model], ["sys.size", formatBytes(d.disk_total, state)], ["sys.used", formatBytes(d.disk_used, state)],
+        ["sys.available", formatBytes(Math.max(d.disk_total - d.disk_used, 0), state)], ["sys.usage", pct(d.disk_total ? d.disk_used / d.disk_total : null)]]),
+      spec("network", "globe", "sys.network", [
+        ["sys.connection", t(net.connected ? "sys.connected" : "sys.not_connected")],
+        ["sys.adapter", net.adapter ? `${t(net.kind === "wifi" ? "sys.wifi" : "sys.wired")} · ${net.adapter}` : null],
+        ["sys.down", net.connected && live ? rate(now.net_down) : null], ["sys.up", net.connected && live ? rate(now.net_up) : null],
+        ["sys.link", net.speed ? digits(`${net.speed} Mb/s`) : null]]),
+      spec("display", "display", "sys.display", [
+        ["sys.resolution", screen.resolution ? digits(screen.resolution) : null], ["sys.refresh", screen.refresh ? digits(`${screen.refresh} Hz`) : null],
+        ["sys.scaling", screen.scale ? digits(`${screen.scale}%`) : null], ["sys.screens", screen.screens ? digits(screen.screens) : null],
+        ["sys.model", (screen.names || []).join(", ") || null]]),
+    ];
+    const heat = h.heat || [];
+    const rings = [["cpu", now.cpu ?? null], ["gpu", busy], ["ram", d.memory_total ? d.memory_used / d.memory_total : null],
+                   ["disk", d.disk_total ? d.disk_used / d.disk_total : null]].filter(([, share]) => share !== null);
+    const cards3 = [
+      el("div", { class: "card spec", dataset: { card: "health" } }, el("h2", {}, icon("performance"), t("sys.health")),
+        el("div", { class: "rings" }, ...rings.map(([label, share]) => ring(label, share)))),
+      el("div", { class: "card spec", dataset: { card: "heat" } }, el("h2", {}, icon("thermometer"), t("sys.heat")),
+        heat.length ? el("div", { class: "spec-list" }, ...heat.map((x) => el("div", { class: "spec-item", dataset: { key: x.kind } },
+          el("span", {}, t("sys.heat." + x.kind)), el("b", {}, celsius(x.celsius))))) : el("div", { class: "none" }, t("sys.heat.none"))),
+      spec("about", "info", "sys.about", [["sys.product", "Blu AOS"], ["device.version", d.version, "version"],
+        ["sys.licence", snap.licence ? t("licence.status." + snap.licence.status) : null]]),
+    ];
+    $("row-1").replaceChildren(...cards1);
+    $("row-1").style.setProperty("--n", cards1.length - 1);
+    $("row-2").replaceChildren(...cards2);
+    $("row-3").replaceChildren(...cards3);
+  }
+
+  // What the page says the machine is, as text: for pasting into a message to whoever looks after it.
+  function summary() {
+    return [...document.querySelectorAll("#device .card")].map((card) => {
+      const title = card.querySelector("h2")?.textContent ?? "";
+      const rows = [...card.querySelectorAll(".spec-item")].map((row) => `  ${row.children[0].textContent}: ${row.children[1].textContent}`);
+      const rings = [...card.querySelectorAll(".unit")].map((unit) => `  ${unit.lastChild.textContent}: ${unit.querySelector("b").textContent}`);
+      return [title, ...rows, ...rings].join("\n");
+    }).join("\n\n");
+  }
+
+  function copyInfo() {
+    const box = el("textarea", { style: "position:fixed;opacity:0" });
+    box.value = summary();
+    document.body.append(box);
+    box.select();
+    const done = document.execCommand("copy");
+    box.remove();
+    $("status").textContent = done ? t("copied") : t("error.failed");
+    $("status").className = "status" + (done ? "" : " err");
+  }
+
+  function renderLicence() {
+    const l = snap.licence;
+    const card = $("licence-card");
+    card.textContent = "";
+    card.append(
+      el("dl", {},
+        el("dt", {}, t("licence.status")), el("dd", { id: "licence-status" }, badge(t("licence.status." + l.status), l.status !== "active")),
+        el("dt", {}, t("licence.plan")), el("dd", {}, l.plan),
+        el("dt", {}, t("licence.activated")), el("dd", {}, formatDate(l.activated_on, state) ?? "—"),
+        el("dt", {}, t("licence.renews")), el("dd", {}, formatDate(l.renews_on, state) ?? "—")),
+      el("h2", {}, t("licence.includes")),
+      el("div", { id: "entitlements", class: "rows" }, l.entitlements.map((e) => el("div", { class: "agent" + (e.included ? "" : " off"), dataset: { included: String(e.included) } },
+        el("span", { class: "name" }, e.name),
+        el("span", { class: "muted" }, e.included ? icon("check") : null, " ", t(e.included ? "licence.included" : "licence.not_included"))))));
+  }
+
+  function renderOperations() {
+    const box = $("ops");
+    box.textContent = "";
+    box.append(el("h2", {}, t("ops.departments")));
+    for (const d of snap.operations.departments) {
+      box.append(el("div", { class: "list dept", dataset: { department: d.name, enabled: String(d.enabled) } },
+        el("div", { class: "dept-head" }, el("span", {}, d.name),
+          button(t(d.enabled ? "action.disable" : "action.enable"), d.enabled ? "disable-department" : "enable-department",
+            () => act("setDepartmentEnabled", d.name, !d.enabled))),
+        d.agents.map((a) => el("div", { class: "agent" + (a.active ? "" : " off"), dataset: { agent: a.id, enabled: String(a.enabled), active: String(a.active) } },
+          el("div", { class: "name" }, a.name, el("div", { class: "detail" }, a.description),
+            a.enabled && !d.enabled ? el("div", { class: "detail" }, t("ops.off_by_department")) : null),
+          button(t(a.enabled ? "action.disable" : "action.enable"), a.enabled ? "disable-agent" : "enable-agent",
+            () => act("setAgentEnabled", a.id, !a.enabled))))));
+    }
+    box.append(el("h2", {}, t("ops.jobs")),
+      el("div", { class: "list", id: "jobs" }, snap.operations.jobs.map((j) => el("div", { class: "agent", dataset: { job: j.id, enabled: String(j.enabled) } },
+        el("div", { class: "name" }, j.name,
+          el("div", { class: "detail" }, `${j.schedule} · ${t("ops.next")}: ${formatDate(j.next_run, state) ?? "—"} · ${t("ops.last")}: ` +
+            (j.last_result === null ? t("ops.never") : t("ops." + j.last_result))),
+          j.last_error ? el("div", { class: "danger" }, j.last_error) : null),
+        button(t(j.enabled ? "action.disable" : "action.enable"), j.enabled ? "disable-job" : "enable-job",
+          () => act("setJobEnabled", j.id, !j.enabled))))));
+  }
+
+  // Every part and its driver (bluaos/parts.py), grouped by kind, as Device Manager shows them.
+  const PART_ICONS = { graphics: "gpu", wifi: "wifi", bluetooth: "bluetooth", network: "wired", sound: "sound",
+    camera: "image", storage: "storage", usb: "usb", input: "keyboard", modem: "cellular" };
+  function renderParts() {
+    const head = $("parts-head"), box = $("parts-list");
+    head.textContent = ""; box.textContent = "";
+    const list = machineParts?.parts ?? [];
+    if (!list.length) { box.append(el("div", { class: "detail" }, t("parts.none"))); return; }
+    const working = list.filter((p) => p.state === "working").length;
+    head.append(el("div", { class: "name" }, t("parts.title")),
+      el("div", { class: "row" }, mark(t("parts.summary").replace("{working}", digits(working)).replace("{all}", digits(list.length)),
+        working === list.length ? "" : "bad"),
+        machineParts.secure_boot === null || machineParts.secure_boot === undefined ? ""
+          : mark(t(machineParts.secure_boot ? "parts.secure_boot.on" : "parts.secure_boot.off"), "")));
+    let kind = null;
+    for (const p of list) {
+      if (p.kind !== kind) {
+        kind = p.kind;
+        box.append(el("h3", { class: "parts-kind" }, icon(PART_ICONS[kind] ?? "cpu"), t("parts.kind." + kind)));
+      }
+      box.append(el("div", { class: "agent", dataset: { part: p.slot, state: p.state } },
+        el("div", { class: "name" }, p.name,
+          el("div", { class: "detail" }, [p.maker, p.id, p.driver ? `${t("parts.driver")}: ${p.chosen ?? p.driver}` : ""]
+            .filter(Boolean).join(" · "))),
+        el("div", { class: "row" }, badge(t("parts.state." + p.state), p.state !== "working"))));
+    }
+  }
+
+  function renderConnections() {
+    const box = $("connections-list");
+    box.textContent = "";
+    for (const c of snap.connections) {
+      box.append(el("div", { class: "agent", dataset: { connection: c.id, status: c.status } },
+        el("div", { class: "name" }, c.name,
+          el("div", { class: "detail" }, c.account ? `${c.account}${c.since ? " · " + t("connection.since") + " " + formatDate(c.since, state) : ""}` : "")),
+        el("div", { class: "row" }, badge(t("connection." + c.status), c.status === "error"),
+          c.status === "connected" ? button(t("action.revoke"), "revoke", () => act("revoke", c.id))
+            : button(t("action.connect"), "connect", () => act("connect", c.id)))));
+    }
+  }
+
+  function renderSecurity() {
+    const s = snap.security;
+    const card = $("security-card");
+    card.textContent = "";
+    card.append(
+      el("dl", {}, el("dt", {}, t("security.lock")),
+        el("dd", { id: "device-lock" }, badge(t("security.lock." + s.device_lock), s.device_lock !== "locked"))),
+      el("h2", {}, t("security.tamper")),
+      s.tamper_events.length
+        ? el("div", { id: "tamper", class: "rows" }, s.tamper_events.map((e) => el("div", { class: "agent", dataset: { id: e.id } },
+            el("div", { class: "event" }, icon("warning", { class: "danger" }),
+              el("div", { class: "name" }, e.detail, el("div", { class: "detail" }, e.kind))),
+            el("span", { class: "muted" }, formatDate(e.when, state)))))
+        : el("div", { class: "muted", id: "tamper-none" }, icon("check"), t("security.none")));
+  }
+
+  function renderBackup() {
+    const b = snap.backup;
+    const box = $("backup-box");
+    box.textContent = "";
+    box.append(el("div", { class: "card" },
+      el("dl", {}, el("dt", {}, t("backup.destination")), el("dd", {}, b.destination),
+        el("dt", {}, t("backup.next")), el("dd", {}, formatDate(b.next_run, state) ?? "—")),
+      el("div", { class: "row" },
+        button(t("action.run_backup"), "run-backup", () => act("runBackup"), b.running),
+        b.running ? el("span", { class: "muted", id: "backup-running" }, t("backup.running")) : null)),
+      el("h2", {}, t("backup.history")),
+      el("div", { class: "scroll" }, el("table", {},
+        el("thead", {}, el("tr", {}, ...["when", "size", "result"].map((c) => el("th", {}, t("col." + c))), el("th"))),
+        el("tbody", {}, b.records.map((r) => el("tr", { dataset: { id: r.id, result: r.result } },
+          el("td", {}, formatDate(r.when, state)),
+          el("td", { class: "num" }, formatBytes(r.size_bytes, state)),
+          el("td", {}, badge(t(r.result === "ok" ? "ops.ok" : "ops.failed"), r.result !== "ok"), r.note ? el("div", { class: "danger" }, r.note) : null),
+          el("td", { class: "actions" }, r.restorable
+            ? button(t("action.restore_backup"), "restore-backup", () => ask_confirm(t("backup.confirm"), () => act("restoreBackup", r.id, true)))
+            : null)))))));
+  }
+
+  function renderUpdates() {
+    const box = $("updates-list");
+    box.textContent = "";
+    box.append(el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, t("col.name")), el("th", {}, t("updates.installed")),
+        el("th", {}, t("updates.available")), el("th", {}, t("updates.previous")), el("th"))),
+      el("tbody", {}, snap.updates.map((u) => el("tr", { dataset: { id: u.id } },
+        el("td", {}, u.name, el("div", { class: "detail" }, t("updates.kind." + u.kind))),
+        el("td", {}, u.installed),
+        el("td", {}, u.available ?? el("span", { class: "muted" }, t("updates.up_to_date"))),
+        el("td", {}, u.previous ?? "—"),
+        el("td", { class: "actions" },
+          u.can_apply ? button(t("action.apply"), "apply", () => act("applyUpdate", u.id)) : null,
+          u.can_rollback ? button(t("action.rollback"), "rollback", () => act("rollbackUpdate", u.id)) : null))))));
+  }
+
+  function renderAudit() {
+    const box = $("audit-list");
+    box.textContent = "";
+    if (!snap.audit.length) { box.append(emptyState(t("audit.empty"), "audit")); return; }
+    box.append(el("table", {},
+      el("thead", {}, el("tr", {}, ...["when", "who", "what"].map((c) => el("th", {}, t("col." + c))), el("th"))),
+      el("tbody", {}, snap.audit.map((a) => {
+        const key = "audit." + a.kind.replace(".", "_");
+        return el("tr", { dataset: { id: a.id, restorable: String(a.restorable) } },
+          el("td", { class: "num" }, formatDate(a.when, state)),
+          el("td", {}, a.actor),
+          el("td", {}, `${state.strings[key] ?? t("audit.other")}: ${a.subject}`, a.detail ? el("div", { class: "detail" }, a.detail) : null),
+          el("td", { class: "actions" },
+            a.restorable ? button(t("action.restore"), "restore", () => act("restore", a.id))
+              : a.restored ? badge(t("audit.restored"))
+              : a.expired ? el("span", { class: "muted" }, t("audit.expired"))
+              : el("span", { class: "muted" }, t("audit.irreversible"))));
+      }))));
+  }
+
+  function ask_confirm(text, then) {
+    $("confirm-text").textContent = text;
+    confirmAction = then;
+    $("scrim").classList.add("on");
+  }
+  $("confirm-cancel").onclick = () => { confirmAction = null; $("scrim").classList.remove("on"); };
+  $("confirm-ok").onclick = async () => {
+    const run = confirmAction;
+    confirmAction = null;
+    $("scrim").classList.remove("on");
+    if (run) await run();
+  };
+
+  // The snapshot is re-read every few seconds and some of it always differs (uptime, memory). Rebuild
+  // only the parts whose own data changed, so a list under the pointer is not swapped out for nothing.
+  const drawn = {};
+  function part(key, data, draw) {
+    const stamp = JSON.stringify([data, state.language, state.timezone]);
+    if (drawn[key] === stamp) return;
+    drawn[key] = stamp;
+    draw();
+  }
+
+  function renderTabs() {
+    const tabs = $("tabs");
+    tabs.textContent = "";
+    const shown = sections();
+    tabs.hidden = shown.length < 2;                 // one thing to show: nothing to choose between
+    for (const id of shown) {
+      tabs.append(el("button", { dataset: { tab: id }, "aria-pressed": String(tab === id),
+        onclick: () => { tab = id; render(); } }, icon(TAB_ICONS[id]), t("tab." + id)));
+    }
+  }
+
+  // The tabs with something real behind them on this machine (all of them, until it says).
+  const sections = () => TABS.filter((id) => !snap?.sections || snap.sections.includes(id));
+
+  function render() {
+    if (!sections().includes(tab)) tab = sections()[0] ?? "device";
+    document.documentElement.lang = state.language;
+    document.title = t("title");
+    $("title").textContent = t("title");
+    $("subtitle").textContent = t("subtitle");
+    $("disc").replaceChildren(icon("info"));
+    $("copy").replaceChildren(icon("copy"), t("copy"));
+    $("copy").hidden = tab !== "device";
+    $("confirm-cancel").textContent = t("action.cancel");
+    $("confirm-ok").textContent = t("action.restore_backup");
+    part("tabs", [tab, sections()], renderTabs);
+    document.querySelectorAll("section").forEach((s) => s.classList.toggle("on", s.id === tab));
+    if (!snap || !snap.ok) return;
+    setAttention($("attention"), `${t("attention")}: ${digits(snap.attention)}`, snap.attention > 0);
+    $("health").hidden = snap.attention > 0;
+    $("health").replaceChildren(icon("check"), t("healthy"));
+    part("device", [snap.device, hw, live, snap.attention, snap.licence?.status], renderDevice);
+    part("parts", machineParts, renderParts);
+    part("licence", snap.licence, renderLicence);
+    part("operations", snap.operations, renderOperations);
+    part("connections", snap.connections, renderConnections);
+    part("security", snap.security, renderSecurity);
+    part("backup", snap.backup, renderBackup);
+    part("updates", snap.updates, renderUpdates);
+    part("audit", snap.audit, renderAudit);
+  }
+
+  async function refresh(always = false) {
+    const next = await askJson(bridge, "snapshot");
+    const differs = always || changed(snap, next);
+    snap = next;
+    if (differs) render();
+  }
+
+  // What the machine is, read now and then (its heat changes); what it is doing, every two seconds while it is shown.
+  async function readMachine() {
+    [hw, machineParts] = await Promise.all([askJson(bridge, "hardware"), askJson(bridge, "parts")]);
+    if (snap) render();
+  }
+  async function readLive() { if (tab === "device") { live = await askJson(bridge, "live"); if (snap) render(); } }
+
+  $("copy").onclick = copyInfo;
+  connectBridge("control", (s) => { state = s; if (bridge) render(); }).then(async (b) => {
+    bridge = b;
+    await Promise.all([readMachine(), readLive()]);
+    await refresh(true);
+    setInterval(() => refresh(), 5000);
+    setInterval(readLive, 2000);
+    setInterval(readMachine, 30000);
+    document.body.dataset.ready = "1";
+  });
+</script>
+</body>
+</html>
